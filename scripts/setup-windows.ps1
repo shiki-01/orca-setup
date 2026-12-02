@@ -27,6 +27,23 @@ if (Test-Path $key) {
     Write-Host "[ssh] 生成しました。次に WSL 側で setup-wsl.sh を実行すると公開鍵が登録されます"
 }
 
+# 3. 常駐方針の配置（Windows ネイティブで CLI を使う場合。WSL 側は setup-wsl.sh が配置する）
+$policyPath = Join-Path $PSScriptRoot "..\policy\director.md"
+function Deploy-Policy($target) {
+    $dir = Split-Path $target
+    New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    $existing = ""
+    if (Test-Path $target) { $existing = Get-Content -Raw $target }
+    $existing = [regex]::Replace($existing, "(?s)<!-- orca-policy:start -->.*?<!-- orca-policy:end -->\r?\n?", "")
+    $block = "<!-- orca-policy:start -->`n" + (Get-Content -Raw $policyPath) + "`n<!-- orca-policy:end -->`n"
+    Set-Content -Path $target -Value ($existing.TrimEnd() + "`n" + $block) -Encoding UTF8
+    Write-Host "[policy] 配置しました: $target"
+}
+if (Test-Path $policyPath) {
+    Deploy-Policy (Join-Path $env:USERPROFILE ".claude\CLAUDE.md")
+    Deploy-Policy (Join-Path $env:USERPROFILE ".gemini\GEMINI.md")
+}
+
 Write-Host ""
 Write-Host "残りの手順は手動で行ってください（docs/setup-windows.md 参照）。"
 Write-Host "  1. WSL 側で scripts/setup-wsl.sh を実行する"

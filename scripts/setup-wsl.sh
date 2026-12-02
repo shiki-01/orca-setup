@@ -14,6 +14,9 @@ fi
 # 1. エージェント CLI の導入
 bash "$SCRIPT_DIR/install-agents.sh"
 
+# 1b. 常駐方針の配置（~/.claude/CLAUDE.md と ~/.gemini/GEMINI.md）
+bash "$SCRIPT_DIR/deploy-policy.sh"
+
 # 2. /etc/wsl.conf の systemd 有効化（SSH ホスト方式の前提）
 if grep -q '^systemd=true' /etc/wsl.conf 2>/dev/null; then
   echo "[wsl.conf] systemd=true 設定済み"

@@ -16,6 +16,7 @@ Orca をメインの開発環境として運用するための、セットアッ
 - worker の構成は Claude と agy の2種のみです。
 - 役割の Bot 化は行いません。
 - Claude Pro の週間枠が逼迫・到達した場合は、agy 単体運用に切り替えます（`docs/worker-usage.md` の「agy 単体運用」参照）。
+- この運用方針は `policy/director.md` を正本とし、セットアップ時に各 CLI の常駐ファイル（Claude Code の `~/.claude/CLAUDE.md`、agy の `~/.gemini/GEMINI.md`）へ配置されます。新規セッションは、Sonnet でも Neon でも、開始時点で方針を認識した状態になります。
 
 ## 環境
 
@@ -24,8 +25,9 @@ Orca をメインの開発環境として運用するための、セットアッ
 
 ## 構成
 
-- `scripts/` — セットアップスクリプト。`setup-windows.ps1`（Windows 側）、`setup-wsl.sh`（WSL 側）、`setup-oracle.sh`（Oracle 側）、`install-agents.sh`（CLI 導入、共通）、`verify.sh`（導入状態の確認）。ログインと Orca の GUI 設定は対話操作のためスクリプト対象外で、手順書にチェックリストとして残しています
+- `policy/` — 常駐方針の正本。`director.md` が指示役と worker の使い分けを定めます。読み手が Claude か agy かで役割が切り替わるよう、条件分岐の形で書かれています
+- `scripts/` — セットアップスクリプト。`setup-windows.ps1`（Windows 側）、`setup-wsl.sh`（WSL 側）、`setup-oracle.sh`（Oracle 側）、`install-agents.sh`（CLI 導入、共通）、`deploy-policy.sh`（常駐方針の配置）、`verify.sh`（導入状態の確認）。ログインと Orca の GUI 設定は対話操作のためスクリプト対象外で、手順書にチェックリストとして残しています
 - `docs/setup-windows.md` — Windows ローカルでのセットアップ手順
 - `docs/setup-oracle.md` — Oracle Cloud への移行手順
 - `docs/worker-usage.md` — worker の呼び出し方法、役割と agy のモデルの対応表、agy 単体運用の方針
-- `templates/` — worker への指示文テンプレート（役割ごと）。本文の正本は claude-agents の `.claude/agents/` で、ここには呼び出し用に整形したものを置きます。`director-neon.md` は、Claude が使えない間に Gemini 4 Neon が指示役を代行するための指示文です
+- `templates/` — worker への指示文テンプレート（役割ごと）。本文の正本は claude-agents の `.claude/agents/` で、ここには呼び出し用に整形したものを置きます。`director-neon.md` は指示役代行の詳細手順で、代行の発動条件自体は `policy/director.md` 側に含まれます

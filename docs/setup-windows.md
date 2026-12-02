@@ -7,10 +7,12 @@
 大半の手順は `scripts/` のスクリプトで実行できます。順序は次の通りです。
 
 1. Windows 側で `scripts/setup-windows.ps1` を実行する（Orca の導入確認と SSH 鍵の用意）
-2. WSL（Arch）側で `scripts/setup-wsl.sh` を実行する（CLI の導入と sshd の設定）
+2. WSL（Arch）側で `scripts/setup-wsl.sh` を実行する（CLI の導入、常駐方針の配置、sshd の設定）
 3. ログイン（agy の Google OAuth、Claude のログイン）を手動で行う
 4. `scripts/verify.sh` で導入状態を確認する
 5. Orca の GUI 設定（Agent Permissions、既定シェル、プリセット登録）を手動で行う
+
+常駐方針（`policy/director.md`）は、setup スクリプトが各 CLI のグローバルファイル（`~/.claude/CLAUDE.md` と `~/.gemini/GEMINI.md`）へマーカーブロックとして配置します。既存の内容は保持され、再実行時はブロックだけが差し替わります。方針を更新した場合は `scripts/deploy-policy.sh` を再実行してください。
 
 以下の各節は、手動で実施する場合の詳細と、スクリプトが何をしているかの対応です。
 

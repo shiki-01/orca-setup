@@ -19,6 +19,16 @@ check_cmd() {
 check_cmd agy
 check_cmd claude
 
+# 常駐方針の配置確認
+for target in "$HOME/.claude/CLAUDE.md" "$HOME/.gemini/GEMINI.md"; do
+  if grep -q '<!-- orca-policy:start -->' "$target" 2>/dev/null; then
+    echo "OK   policy: 配置済み ($target)"
+  else
+    echo "NG   policy: 未配置 ($target)。scripts/deploy-policy.sh を実行してください"
+    FAIL=1
+  fi
+done
+
 # WSL の場合のみ、SSH ホスト方式の sshd (Port 2222) を確認する
 if grep -qi microsoft /proc/version 2>/dev/null; then
   if ss -tln 2>/dev/null | grep -q ':2222'; then
