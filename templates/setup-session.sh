@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # セッション用セットアップ（エージェント側）
 # 配置先: 各リポジトリの .orca/setup.sh
-# Orca のリポジトリ設定には "bash .orca/setup.sh" の呼び出しだけを登録する。
+# Orca のリポジトリ設定には、次の1行を登録する（取得して配置し、実行する）。
+#   mkdir -p .orca && curl -fsSL https://raw.githubusercontent.com/shiki-01/orca-setup/main/templates/setup-session.sh -o .orca/setup.sh && bash .orca/setup.sh
+# スクリプト自身も開始時に最新版を .orca/setup.sh へ配置し直すため、
+# セットアップ完了時点では必ず .orca/setup.sh が存在する状態になる。
 # 目的はプロジェクトの依存関係ではなく、エージェントのセットアップを
 # セッション開始時点で完成させること。規約は docs/session-setup.md を参照。
 # 参照する orca-setup と claude-agents は public のため、clone せず
@@ -11,6 +14,20 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 export PATH="$HOME/.local/bin:$PATH"
+
+# 0. 自身を .orca/setup.sh へ配置する（最新版と異なる場合のみ差し替える）
+SELF_TMP="$(mktemp)"
+if curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 120 https://raw.githubusercontent.com/shiki-01/orca-setup/main/templates/setup-session.sh -o "$SELF_TMP"; then
+  mkdir -p .orca
+  if cmp -s "$SELF_TMP" .orca/setup.sh 2>/dev/null; then
+    rm -f "$SELF_TMP"
+  else
+    mv "$SELF_TMP" .orca/setup.sh
+    echo "[setup] .orca/setup.sh を配置しました"
+  fi
+else
+  rm -f "$SELF_TMP"
+fi
 
 # 1. CLI の導入（導入済みであれば何もしない）
 mkdir -p "$HOME/.local/bin"

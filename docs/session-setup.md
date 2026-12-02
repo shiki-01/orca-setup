@@ -6,6 +6,7 @@ Orca が worktree を作成するたびに自動実行される、リポジト�
 
 ## 中身（templates/setup-session.sh）
 
+0. 自身の配置（最新版を取得し、`.orca/setup.sh` と異なる場合のみ差し替えます）
 1. CLI の導入（公式インストーラーを実行します。導入済みであれば何もしません）
 2. 常駐方針の配置（orca-setup の `policy/director.md` を raw URL から取得し、`~/.claude/CLAUDE.md` と `~/.gemini/GEMINI.md` へマーカーブロックとして配置します。冪等です）
 3. subagent 定義の配置（対象リポジトリに `.claude/agents` が無ければ、claude-agents のアーカイブから取得して配置します。あれば触りません）
@@ -17,8 +18,13 @@ Orca が worktree を作成するたびに自動実行される、リポジト�
 ## 配置の規約
 
 - 対象リポジトリの実名は書きません。スクリプトの置き場所で特定します。参照リポジトリ（orca-setup と claude-agents）は public のため clone はせず、必要なファイルを `shiki-01/` の実名の URL から認証なしで直接取得します
-- 各リポジトリの `.orca/setup.sh` を正本として置きます
-- Orca 側のリポジトリ設定には、その呼び出しだけを登録します（例：`bash .orca/setup.sh`）
+- 起点は Orca 側のリポジトリ設定に登録する次の1行です。取得して `.orca/setup.sh` へ配置し、実行します
+
+  ```
+  mkdir -p .orca && curl -fsSL https://raw.githubusercontent.com/shiki-01/orca-setup/main/templates/setup-session.sh -o .orca/setup.sh && bash .orca/setup.sh
+  ```
+
+- スクリプト自身も開始時に最新版を `.orca/setup.sh` へ配置し直します。セットアップが完了した時点で `.orca/setup.sh` が存在しない状態は、設計上あり得ません
 - 雛形は `templates/setup-session.sh` です
 
 ## 書き方の原則
