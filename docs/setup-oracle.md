@@ -17,6 +17,8 @@ Windows ローカルで確立した運用を、Oracle Cloud の Orca Server へ�
 
 ## 手順
 
+基本パッケージ、Tailscale、エージェント CLI の導入は `scripts/setup-oracle.sh` で実行できます。ログイン、Orca Cloud へのサインイン、Orca Server の設定は対話操作のため手動です。完了後は `scripts/verify.sh` で導入状態を確認します。
+
 ### 1. インスタンスの初期設定
 
 1. Tailscale を導入し、自分の tailnet へ参加させる

@@ -41,7 +41,9 @@ worker は独立したセッションのため、コンテキストは自動で�
 
 ## agy 単体運用（Claude Pro の週間枠が逼迫・到達した場合）
 
-- 計画は Neon / Orchestrator、実装は Sonnet 5.5 と Hydrogen、レビューは実装と別モデル（Carbon / Opus 5.5）が担います
+Claude が使えない間は、**Gemini 4 Neon が指示役を代行し、メインを回します**。切り替え時は `templates/director-neon.md` の指示文を Neon に渡します（Quick Commands のプリセットに登録しておく想定です）。この指示文には、タスク分解と worker への振り分け、レビューを実装と別モデルに依頼すること、設計判断を保留して引き継ぎメモに残すことが含まれます。
+
+- 計画・指揮は Neon（計画を伴う場合は Orchestrator）、実装は Sonnet 5.5 と Hydrogen、レビューは実装と別モデル（Carbon / Opus 5.5）が担います
 - agy 内の Claude 系モデルは Claude Pro とは別枠のため、Claude Pro が上限でも使用できます
 - 進めてよい範囲：下書き PR の作成、CI 失敗の切り分け、調査、テスト追加、定型的な修正
 - Claude の復帰まで止める範囲：設計判断が要る変更、本番への反映や push の判断

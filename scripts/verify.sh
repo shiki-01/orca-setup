@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# セットアップ後の確認（Linux / WSL 共通）
+# 自動で確認できる項目を表示し、手動確認が必要な項目を案内する。
+set -uo pipefail
+
+export PATH="$HOME/.local/bin:$PATH"
+FAIL=0
+
+check_cmd() {
+  local name="$1"
+  if command -v "$name" >/dev/null 2>&1; then
+    echo "OK   $name: $("$name" --version 2>/dev/null | head -n 1)"
+  else
+    echo "NG   $name: 未導入"
+    FAIL=1
+  fi
+}
+
+check_cmd agy
+check_cmd claude
+
+# WSL の場合のみ、SSH ホスト方式の sshd (Port 2222) を確認する
+if grep -qi microsoft /proc/version 2>/dev/null; then
+  if ss -tln 2>/dev/null | grep -q ':2222'; then
+    echo "OK   sshd: Port 2222 で待受中"
+  else
+    echo "NG   sshd: Port 2222 で待受していません（setup-wsl.sh の再実行、または WSL の再起動が必要な場合があります）"
+    FAIL=1
+  fi
+fi
+
+cat <<'EOF'
+
+手動確認の項目:
+  [ ] agy の /usage で Pro のモデル（Neon、Carbon、Sonnet 5.5、Opus 5.5）が選べる
+  [ ] Orca の Settings -> Agents で Claude と agy が検出されている
+  [ ] Agent Permissions が Manual になっている
+  [ ] Quick Commands のプリセット（役割ごとの指示文と、指示役代行の Neon 用）が登録されている
+  [ ] 試験用の worktree で agy worker に短いタスクを実行させて差分が返る
+EOF
+
+exit "$FAIL"

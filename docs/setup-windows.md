@@ -2,6 +2,18 @@
 
 対象は Windows 実機（GALLERIA）での Orca ローカル実行です。
 
+## スクリプトで実行する場合
+
+大半の手順は `scripts/` のスクリプトで実行できます。順序は次の通りです。
+
+1. Windows 側で `scripts/setup-windows.ps1` を実行する（Orca の導入確認と SSH 鍵の用意）
+2. WSL（Arch）側で `scripts/setup-wsl.sh` を実行する（CLI の導入と sshd の設定）
+3. ログイン（agy の Google OAuth、Claude のログイン）を手動で行う
+4. `scripts/verify.sh` で導入状態を確認する
+5. Orca の GUI 設定（Agent Permissions、既定シェル、プリセット登録）を手動で行う
+
+以下の各節は、手動で実施する場合の詳細と、スクリプトが何をしているかの対応です。
+
 ## 1. Orca のインストールと初回設定
 
 1. 公式サイト（onorca.dev/download）からデスクトップ版をインストールする
@@ -40,7 +52,7 @@
 ## 4. リポジトリ登録とプリセット
 
 1. 対象リポジトリを Add Repo で登録する
-2. `docs/worker-usage.md` のモデル対応表に従い、役割ごとの指示文を Quick Commands の agent-prompt presets に登録する（プロジェクトスコープ）
+2. `docs/worker-usage.md` のモデル対応表に従い、役割ごとの指示文を Quick Commands の agent-prompt presets に登録する（プロジェクトスコープ）。あわせて、指示役代行の `templates/director-neon.md` もプリセットに登録する（agy 単体運用への切り替え用）
 3. 指示文の正本は claude-agents の `.claude/agents/` とし、プリセットはそのコピーとして扱う。更新時は正本から貼り直す
 
 ## 5. 動作確認チェックリスト
