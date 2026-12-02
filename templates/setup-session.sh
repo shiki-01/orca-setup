@@ -11,6 +11,11 @@ cd "$(dirname "$0")/.."
 ORCA_SETUP="${ORCA_SETUP_DIR:-$HOME/orca-setup}"
 CLAUDE_AGENTS="${CLAUDE_AGENTS_DIR:-$HOME/claude-agents}"
 
+# 0. 参照リポジトリの用意（ローカルに無ければ GitHub から clone する）
+#    いずれも private のため、その環境で GitHub 認証が済んでいることが前提
+[ -d "$ORCA_SETUP" ] || git clone --depth 1 https://github.com/shiki-01/orca-setup "$ORCA_SETUP"
+[ -d "$CLAUDE_AGENTS" ] || git clone --depth 1 https://github.com/shiki-01/claude-agents "$CLAUDE_AGENTS"
+
 # 1. CLI の導入（導入済みであれば即終了する）
 bash "$ORCA_SETUP/scripts/install-agents.sh"
 
