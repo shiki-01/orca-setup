@@ -31,4 +31,4 @@ Orca をメインの開発環境として運用するための、セットアッ
 - `docs/setup-oracle.md` — Oracle Cloud への移行手順
 - `docs/worker-usage.md` — worker の呼び出し方法、役割と agy のモデルの対応表、agy 単体運用の方針
 - `docs/session-setup.md` — worktree 作成時に自動実行される、エージェント側のセッション用セットアップの規約
-- `templates/` — worker への指示文テンプレート（役割ごと）。本文の正本は claude-agents の `.claude/agents/` で、ここには呼び出し用に整形したものを置きます。`director-neon.md` は指示役代行の詳細手順で、代行の発動条件自体は `policy/director.md` 側に含まれます。`setup-session.sh` はセッション用セットアップの雛形です
+- `templates/` — worker への指示文テンプレート（役割ごと）。本文の正本は claude-agents の `.claude/agents/` で、ここには呼び出し用に整形したものを置きます。`director-neon.md` は指示役代行の詳細手順で、代行の発動条件自体は `policy/director.md` 側に含まれます。`setup-session.sh` はセッション用セットアップの雛形、`verify-prompt.md` はセットアップが効いているかをセッション側の AI に確認させるための検証用プロンプトです
