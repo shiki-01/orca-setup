@@ -1,0 +1,30 @@
+# orca-setup
+
+Orca をメインの開発環境として運用するための、セットアップ手順と運用方針をまとめたリポジトリです。
+役割定義（エージェントへの指示文）の正本は [claude-agents](https://github.com/shiki-01/claude-agents) 側にあり、このリポジトリは「環境の作り方」と「Orca での回し方」を扱います。
+
+## 運用の基本形
+
+作業は次の3つに振り分けます。判断基準は、作業の独立性と量です。
+
+| 担い手 | 役割 | 向く作業 |
+| --- | --- | --- |
+| Claude Sonnet（指示役） | 計画、タスク分解、指示文の作成、差分レビュー、取り込み判断。判断が難しい場面では Opus に上がる | 全体の指揮 |
+| agy worker | 実作業全般 | 実装の下書き、調査、量のある作業、並列化したい作業 |
+| subagent（Haiku 中心） | 軽微な確認 | チェック実行、軽い探索など、worker を開く固定費に見合わない短い作業 |
+
+- worker の構成は Claude と agy の2種のみです。
+- 役割の Bot 化は行いません。
+- Claude Pro の週間枠が逼迫・到達した場合は、agy 単体運用に切り替えます（`docs/worker-usage.md` の「agy 単体運用」参照）。
+
+## 環境
+
+- 現在は Windows ローカル（GALLERIA）で運用しています。
+- 将来は Oracle Cloud の `instance-orca` へ移行します。運用方法は環境に依存しないため、移行後も手順と方針はそのまま使います。
+
+## 構成
+
+- `docs/setup-windows.md` — Windows ローカルでのセットアップ手順
+- `docs/setup-oracle.md` — Oracle Cloud への移行手順
+- `docs/worker-usage.md` — worker の呼び出し方法、役割と agy のモデルの対応表、agy 単体運用の方針
+- `templates/` — worker への指示文テンプレート（役割ごと）。本文の正本は claude-agents の `.claude/agents/` で、ここには呼び出し用に整形したものを置きます
