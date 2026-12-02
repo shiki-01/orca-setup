@@ -6,18 +6,17 @@ Orca が worktree を作成するたびに自動実行される、リポジト�
 
 ## 中身（templates/setup-session.sh）
 
-0. 参照リポジトリの用意（orca-setup と claude-agents の clone が無ければ、GitHub から clone します。いずれも private のため、その環境で GitHub 認証が済んでいることが前提です）
-1. CLI の導入（`scripts/install-agents.sh`。導入済みであれば即終了します）
-2. 常駐方針の配置（`scripts/deploy-policy.sh`。`~/.claude/CLAUDE.md` と `~/.gemini/GEMINI.md` へ、冪等）
-3. subagent 定義の配置（対象リポジトリに `.claude/agents` が無ければ、claude-agents の正本からコピーします。あれば触りません）
+1. CLI の導入（公式インストーラーを実行します。導入済みであれば何もしません）
+2. 常駐方針の配置（orca-setup の `policy/director.md` を raw URL から取得し、`~/.claude/CLAUDE.md` と `~/.gemini/GEMINI.md` へマーカーブロックとして配置します。冪等です）
+3. subagent 定義の配置（対象リポジトリに `.claude/agents` が無ければ、claude-agents のアーカイブから取得して配置します。あれば触りません）
 4. 入口ファイルの用意（`AGENTS.md` が無ければ最小限の内容で作成し、`CLAUDE.md` が無ければ `AGENTS.md` への参照だけを用意します。あれば触りません）
 5. 配置したファイルの `.gitignore` 登録（スクリプトが `.gitignore` へ追記します。既にあれば何もしません）
 
-配置先のパスは環境変数で変更できます。`ORCA_SETUP_DIR`（orca-setup の clone 先、既定は `$HOME/orca-setup`）と `CLAUDE_AGENTS_DIR`（claude-agents の clone 先、既定は `$HOME/claude-agents`）です。
+参照リポジトリはいずれも public のため、取得に GitHub 認証は不要です。ローカルに clone を用意しておく必要もありません。
 
 ## 配置の規約
 
-- 対象リポジトリの実名は書きません。スクリプトの置き場所で特定します。一方、参照リポジトリ（orca-setup と claude-agents）はローカルに無い前提のため、無ければ `shiki-01/` の実名で GitHub から clone します
+- 対象リポジトリの実名は書きません。スクリプトの置き場所で特定します。参照リポジトリ（orca-setup と claude-agents）は public のため clone はせず、必要なファイルを `shiki-01/` の実名の URL から認証なしで直接取得します
 - 各リポジトリの `.orca/setup.sh` を正本として置きます
 - Orca 側のリポジトリ設定には、その呼び出しだけを登録します（例：`bash .orca/setup.sh`）
 - 雛形は `templates/setup-session.sh` です

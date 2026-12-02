@@ -4,28 +4,49 @@
 # Orca のリポジトリ設定には "bash .orca/setup.sh" の呼び出しだけを登録する。
 # 目的はプロジェクトの依存関係ではなく、エージェントのセットアップを
 # セッション開始時点で完成させること。規約は docs/session-setup.md を参照。
+# 参照する orca-setup と claude-agents は public のため、clone せず
+# 必要なファイルを認証なしで直接取得する。
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-ORCA_SETUP="${ORCA_SETUP_DIR:-$HOME/orca-setup}"
-CLAUDE_AGENTS="${CLAUDE_AGENTS_DIR:-$HOME/claude-agents}"
+export PATH="$HOME/.local/bin:$PATH"
 
-# 0. 参照リポジトリの用意（ローカルに無ければ GitHub から clone する）
-#    いずれも private のため、その環境で GitHub 認証が済んでいることが前提
-[ -d "$ORCA_SETUP" ] || git clone --depth 1 https://github.com/shiki-01/orca-setup "$ORCA_SETUP"
-[ -d "$CLAUDE_AGENTS" ] || git clone --depth 1 https://github.com/shiki-01/claude-agents "$CLAUDE_AGENTS"
+# 1. CLI の導入（導入済みであれば何もしない）
+mkdir -p "$HOME/.local/bin"
+command -v agy >/dev/null 2>&1 || curl -fsSL https://antigravity.google/cli/install.sh | bash
+command -v claude >/dev/null 2>&1 || curl -fsSL https://claude.ai/install.sh | bash
 
-# 1. CLI の導入（導入済みであれば即終了する）
-bash "$ORCA_SETUP/scripts/install-agents.sh"
+# 2. 常駐方針の配置（取得した policy を両 CLI のグローバルファイルへ、冪等）
+POLICY_TMP="$(mktemp)"
+curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 120 https://raw.githubusercontent.com/shiki-01/orca-setup/main/policy/director.md -o "$POLICY_TMP"
+deploy_policy() {
+  local target="$1"
+  mkdir -p "$(dirname "$target")"
+  touch "$target"
+  awk '
+    /<!-- orca-policy:start -->/ { skip = 1; next }
+    /<!-- orca-policy:end -->/   { skip = 0; next }
+    skip == 0 { print }
+  ' "$target" > "$target.tmp"
+  mv "$target.tmp" "$target"
+  {
+    echo '<!-- orca-policy:start -->'
+    cat "$POLICY_TMP"
+    echo '<!-- orca-policy:end -->'
+  } >> "$target"
+}
+deploy_policy "$HOME/.claude/CLAUDE.md"
+deploy_policy "$HOME/.gemini/GEMINI.md"
+rm -f "$POLICY_TMP"
 
-# 2. 常駐方針の配置（~/.claude/CLAUDE.md と ~/.gemini/GEMINI.md、冪等）
-bash "$ORCA_SETUP/scripts/deploy-policy.sh"
-
-# 3. subagent 定義の配置（無ければ正本からコピーし、あれば触らない）
-if [ ! -d .claude/agents ] && [ -d "$CLAUDE_AGENTS/.claude/agents" ]; then
+# 3. subagent 定義の配置（無ければアーカイブから取得し、あれば触らない）
+if [ ! -d .claude/agents ]; then
+  TMP_DIR="$(mktemp -d)"
+  curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 120 https://github.com/shiki-01/claude-agents/archive/refs/heads/main.tar.gz | tar -xz -C "$TMP_DIR"
   mkdir -p .claude
-  cp -r "$CLAUDE_AGENTS/.claude/agents" .claude/agents
+  cp -r "$TMP_DIR"/claude-agents-main/.claude/agents .claude/agents
+  rm -rf "$TMP_DIR"
   echo "[setup] .claude/agents を配置しました"
 fi
 
