@@ -24,6 +24,11 @@ if curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 120 http
   else
     mv "$SELF_TMP" .orca/setup.sh
     echo "[setup] .orca/setup.sh を配置しました"
+    # 差し替えた新版で残りの手順を実行するため、一度だけ再実行する
+    if [ -z "${ORCA_SETUP_REEXEC:-}" ]; then
+      export ORCA_SETUP_REEXEC=1
+      exec bash .orca/setup.sh
+    fi
   fi
 else
   rm -f "$SELF_TMP"
