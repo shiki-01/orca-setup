@@ -25,7 +25,8 @@
 - `~/.claude/CLAUDE.md` と `~/.gemini/GEMINI.md` に `orca-policy` のブロックが含まれているか
 - このリポジトリの `.claude/agents/` にある定義ファイルの一覧
 - `AGENTS.md` と `CLAUDE.md` が存在するか、`CLAUDE.md` が `AGENTS.md` を参照しているか
-- `.gitignore` に `.claude/agents/`、`AGENTS.md`、`CLAUDE.md` が登録されているか
+- `.gitignore` に `.orca/`、`.claude/agents/`、`AGENTS.md`、`CLAUDE.md` が登録されているか
+- `.orca/setup.sh` が存在するか
 
 ## 3. 委任の実行確認
 

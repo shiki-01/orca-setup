@@ -80,7 +80,7 @@ fi
 
 # 5. 配置したファイルの .gitignore 登録（既にあれば何もしない）
 touch .gitignore
-for entry in ".claude/agents/" "AGENTS.md" "CLAUDE.md"; do
+for entry in ".orca/" ".claude/agents/" "AGENTS.md" "CLAUDE.md"; do
   grep -qx "$entry" .gitignore || echo "$entry" >> .gitignore
 done
 
