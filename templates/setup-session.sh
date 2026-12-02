@@ -35,14 +35,10 @@ EOF
 fi
 [ -f CLAUDE.md ] || printf '@AGENTS.md\n' > CLAUDE.md
 
-# 5. 配置したファイルのコミット（変更が無ければ何もしない）
-for f in .claude/agents AGENTS.md CLAUDE.md; do
-  [ -e "$f" ] && git add "$f"
+# 5. 配置したファイルの .gitignore 登録（既にあれば何もしない）
+touch .gitignore
+for entry in ".claude/agents/" "AGENTS.md" "CLAUDE.md"; do
+  grep -qx "$entry" .gitignore || echo "$entry" >> .gitignore
 done
-if ! git diff --cached --quiet; then
-  git commit -m "エージェント用セットアップファイルを配置" \
-    -m "- .claude/agents、AGENTS.md、CLAUDE.md のうち不足分を配置" >/dev/null
-  echo "[setup] 配置したファイルをコミットしました"
-fi
 
 echo "[setup] エージェントのセットアップが完了しました"

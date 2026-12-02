@@ -10,7 +10,7 @@ Orca が worktree を作成するたびに自動実行される、リポジト�
 2. 常駐方針の配置（`scripts/deploy-policy.sh`。`~/.claude/CLAUDE.md` と `~/.gemini/GEMINI.md` へ、冪等）
 3. subagent 定義の配置（対象リポジトリに `.claude/agents` が無ければ、claude-agents の正本からコピーします。あれば触りません）
 4. 入口ファイルの用意（`AGENTS.md` が無ければ最小限の内容で作成し、`CLAUDE.md` が無ければ `AGENTS.md` への参照だけを用意します。あれば触りません）
-5. 配置したファイルのコミット（スクリプトが配置と同時にコミットします。変更が無ければ何もしません）
+5. 配置したファイルの `.gitignore` 登録（スクリプトが `.gitignore` へ追記します。既にあれば何もしません）
 
 配置先のパスは環境変数で変更できます。`ORCA_SETUP_DIR`（orca-setup の clone 先、既定は `$HOME/orca-setup`）と `CLAUDE_AGENTS_DIR`（claude-agents の clone 先、既定は `$HOME/claude-agents`）です。
 
@@ -31,7 +31,7 @@ Orca が worktree を作成するたびに自動実行される、リポジト�
 
 ## 注意点
 
-- 配置したファイルは常にコミットします。スクリプトが配置と同時にコミットするため、未コミット変更は残りません
+- 配置したファイルは基本的に `.gitignore` で管理し、コミットしません。`.gitignore` への追記自体は初回のみ発生するリポジトリ側の変更です
 - Orca の Quick Commands プリセット登録は GUI 操作のため、このスクリプトでは扱いません。指示役としての挙動は常駐方針が担うため、プリセットは利便性のための補助という位置づけです
 
 ## 入れてはいけないもの
