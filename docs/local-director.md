@@ -29,7 +29,7 @@ ollama create judge-14b -f ~/.config/ollama/modelfiles/judge-14b
 
 ## opencode 側の設定
 
-- 設定の正本は `templates/opencode.json` です。provider（ollama、OpenAI 互換エンドポイント）、既定モデル（`ollama/director-9b`）、`default_agent`（director-local）、組み込みエージェントの無効化（`agent` の plan / general / explore を disable）を含みます
+- 設定の正本は `templates/opencode.json` です。provider（ollama、OpenAI 互換エンドポイント）、既定モデル（`ollama/director-9b`）、`default_agent`（director-local）、組み込みエージェントの無効化（`agent` の plan / general / explore を disable）、compaction（自動圧縮と古いツール出力の削除。reserved は 4096）を含みます
 - エージェント定義は `templates/agents/director-local.md`（primary）と `templates/agents/judge.md`（subagent）で、配置先は `~/.config/opencode/agents/` です
 
 ### 制限の考え方
@@ -43,10 +43,11 @@ ollama create judge-14b -f ~/.config/ollama/modelfiles/judge-14b
 
 ### 既存の opencode.json がある場合
 
-ファイル自体は上書きしません。次の2項目を既存のファイルへ追加します。
+ファイル自体は上書きしません。次の3項目を既存のファイルへ追加します。
 
 ```json
 "default_agent": "director-local",
+"compaction": { "auto": true, "prune": true, "reserved": 4096 },
 "agent": {
   "plan": { "disable": true },
   "general": { "disable": true },
