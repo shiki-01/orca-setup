@@ -25,7 +25,7 @@ fi
 MEMO="$(cd "$(dirname "$MEMO")" && pwd)/$(basename "$MEMO")"
 command -v opencode >/dev/null 2>&1 || { echo "opencode が見つかりません" >&2; exit 1; }
 
-PROMPT_BASE="orca 再開（ループ制御）。状態ファイルの内容はこのプロンプト末尾に埋め込まれています。状態ファイルを自分で読み書きしないでください。リポジトリ外へはアクセスせず、worktree は作成しないでください。完了済み（[x]）のステップは再実施せず、未完了のステップを先頭から1つずつ進めてください。最終回答の末尾に、完了したステップごとに「DONE: S<番号>」、履歴に残す要点を「NOTE: <1行>」、最後の行に「STATUS: in_progress / complete / needs_human」のいずれかを出力してください。"
+PROMPT_BASE="orca 再開（ループ制御）。状態ファイルの内容はこのプロンプト末尾に埋め込まれています。状態ファイルを自分で読み書きしないでください。リポジトリ外へはアクセスせず、worktree は作成しないでください。完了済み（[x]）のステップは再実施せず、未完了のステップを先頭から1つずつ進めてください。最終回答の末尾に、完了したステップごとに「DONE: S<番号>」、履歴に残す要点を「NOTE: <1行>」、最後の行に「STATUS: in_progress / complete / needs_human」のいずれかを出力してください。報告行は行頭から書き、太字などの装飾を付けないでください。前のループで既に済んでいて受け入れ条件を満たすステップも、DONE として報告してください。"
 
 read_status() { head -n 1 "$MEMO" | sed -n 's/^status:[[:space:]]*//p' | tr -d '[:space:]'; }
 
@@ -78,16 +78,35 @@ while [ "$i" -le "$MAX_LOOPS" ]; do
 $(cat "$MEMO")
 --- ここまで ---"
   log_tmp="$(mktemp)"
+  snap="$(mktemp)"
+  cp -p "$MEMO" "$snap"
   opencode run --agent director-local "$run_prompt" 2>&1 | tee "$log_tmp"
 
+  # モデルが状態ファイルを直接編集していたら元に戻し、報告行だけを反映する
+  if ! cmp -s "$snap" "$MEMO"; then
+    cp -p "$snap" "$MEMO"
+    echo "[loop] モデルが状態ファイルを直接編集したため元に戻し、報告行だけを反映します"
+  fi
+  rm -f "$snap"
+
+  # 報告行の読み取り。小さいモデルは太字（**）やコード（`）、箇条書きの記号を付けることがあるため取り除く。
+  # 「DONE: S1, S2」のように1行に複数並べた形も受け付ける
+  norm="$(sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g; s/[*`]//g; s/^[[:space:]>#-]+//' "$log_tmp")"
+  rm -f "$log_tmp"
   while read -r step; do
     [ -n "$step" ] && mark_done "$step"
-  done < <(grep -oE '^DONE:[[:space:]]*S[0-9]+' "$log_tmp" | sed -E 's/^DONE:[[:space:]]*//')
+  done < <(printf '%s\n' "$norm" | grep -oE 'DONE:[[:space:]]*S[0-9]+([[:space:]]*[,、/][[:space:]]*S[0-9]+)*' | grep -oE 'S[0-9]+' | sort -u)
   while IFS= read -r note; do
     [ -n "$note" ] && add_note "$note"
-  done < <(grep -E '^NOTE:' "$log_tmp" | sed -E 's/^NOTE:[[:space:]]*//')
-  reported="$(grep -E '^STATUS:[[:space:]]*(complete|needs_human|in_progress)' "$log_tmp" | tail -n 1 | sed -E 's/^STATUS:[[:space:]]*//' | tr -d '[:space:]')"
-  rm -f "$log_tmp"
+  done < <(printf '%s\n' "$norm" | grep -E '^NOTE:' | sed -E 's/^NOTE:[[:space:]]*//')
+  reported="$(printf '%s\n' "$norm" | grep -oE 'STATUS:[[:space:]]*(complete|needs_human|in_progress)' | tail -n 1 | sed -E 's/^STATUS:[[:space:]]*//')"
+
+  # complete の報告でも未完了のステップが残っていれば受け付けない（DONE の報告漏れを次のループで補わせる）
+  if [ "$reported" = "complete" ] && grep -qE '^- \[ \] S[0-9]+' "$MEMO"; then
+    echo "[loop] complete の報告でしたが未完了のステップが残っているため、in_progress のまま続けます"
+    add_note "complete と報告されたが、DONE の報告が無いステップが残っている"
+    reported="in_progress"
+  fi
   [ -n "$reported" ] && set_status_line "$reported"
 
   case "$(read_status)" in
