@@ -15,9 +15,11 @@
 
 マシン単位の配置は `scripts/deploy-machine.sh` が行います（`setup-wsl.sh` から呼ばれます）。次の内容を配置します。
 
+- CLI: `claude` と `agy` が無ければ公式インストーラーで導入します。ログインは対話操作のため手動です（`ORCA_NO_INSTALL=1` を付けると導入を省略します）
 - 常駐方針: `~/.claude/CLAUDE.md` に `policy/core.md` と `policy/claude.md`、`~/.gemini/GEMINI.md` に `policy/core.md` と `policy/agy.md` を、マーカーブロックとして配置します。ブロック以外の既存の内容は保持され、再実行時はブロックだけが差し替わります
 - subagent: `~/.claude/agents/` へ、無いファイルだけを追加します
-- コマンド: `orca-director` と `loop-director` を `~/.local/bin/` へ配置します
+- コマンド: `orca-director`、`loop-director`、`orca-sync` を `~/.local/bin/` へ配置します
+- Claude の設定: `~/.claude/settings.json` に、応答ごとに `orca-sync --quiet` で状態ファイルを正本へ退避する Stop フックと、`Bash(orca-sync:*)` の許可を追記します。既存の設定は保持されます（jq が必要です。無い場合は飛ばします）
 - opencode: `~/.config/opencode/` のエージェント定義を上書きし、`opencode.json` のモデル設定を差し替えます
 
 方針を更新した場合は、WSL 側で `scripts/deploy-machine.sh` を再実行してください。Windows ネイティブの CLI 側の方針は、`scripts/setup-windows.ps1` を再実行して更新します。
@@ -77,5 +79,6 @@
 - [ ] `orca-director status` で claude と agy が「利用可能」に含まれる
 - [ ] agy の `/usage` で Pro のモデル（Neon、Carbon、Sonnet 5.5、Opus 5.5）が選べる
 - [ ] Quick Commands に「orca 開始」「orca 再開」が登録されている
+- [ ] 新しい worktree で「orca 再開」を送ると、別 worktree の計画が引き継がれる
 - [ ] 試験用の worktree で `orca-director --task "<短い依頼>"` を実行し、指示役が計画を作って `.orca/handoff.md` に書く
 - [ ] 上の実行後も `git status` に差分が出ない（`.orca/` が管理外になっている）

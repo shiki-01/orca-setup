@@ -3,10 +3,11 @@
 # Orca のリポジトリ設定には、次の1行を登録する（リポジトリごとに必要なのはこれだけ）。
 #   mkdir -p .orca && curl -fsSL https://raw.githubusercontent.com/shiki-01/orca-setup/main/templates/setup-session.sh -o .orca/setup.sh && bash .orca/setup.sh
 #
-# 方針・subagent・コマンドはマシン単位（deploy-machine.sh）で配置済みの前提で、ここでは
+# CLI・方針・subagent・コマンドはマシン単位（deploy-machine.sh）で配置し、ここでは
 #   1. マシン単位の配置が古い（24時間以上前）か未実施なら、deploy-machine.sh を実行する
 #   2. .orca/ を git 管理外にする（.gitignore ではなく info/exclude。コミット差分を出さない）
-#   3. リポジトリに AGENTS.md があり CLAUDE.md / GEMINI.md が無ければ、参照だけのファイルを用意する
+#   3. 他の worktree で進行中の状態ファイル（.orca/handoff.md）を取り込む
+#   4. リポジトリに AGENTS.md があり CLAUDE.md / GEMINI.md が無ければ、参照だけのファイルを用意する
 # だけを行う。プロジェクト固有の方針は AGENTS.md に書いて、リポジトリへコミットする。
 set -euo pipefail
 
@@ -33,6 +34,9 @@ touch "$EXCLUDE"
 add_exclude() { grep -qx "$1" "$EXCLUDE" || echo "$1" >> "$EXCLUDE"; }
 add_exclude '/.orca/'
 
+# 2b. 状態ファイルの取り込み（他の worktree で進んでいる計画があれば、この worktree にも用意する）
+command -v orca-sync >/dev/null 2>&1 && orca-sync --quiet || true
+
 # 3. 入口ファイル（AGENTS.md を正とし、各 CLI 用は参照だけ）
 if [ -f AGENTS.md ]; then
   for f in CLAUDE.md GEMINI.md; do
@@ -43,7 +47,7 @@ if [ -f AGENTS.md ]; then
   done
 fi
 
-for c in claude agy; do
-  command -v "$c" >/dev/null 2>&1 || echo "[setup] $c が見つかりません（マシン単位の setup-wsl.sh 等で導入してください）" >&2
+for c in claude agy orca-sync; do
+  command -v "$c" >/dev/null 2>&1 || echo "[setup] $c が見つかりません（deploy-machine.sh の実行結果を確認してください）" >&2
 done
 echo "[setup] 完了しました"

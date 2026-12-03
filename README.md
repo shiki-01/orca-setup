@@ -18,7 +18,7 @@ Orca をメインの開発環境として運用するための、セットアッ
   - agy worker: 実作業全般（独立した作業、量のある作業、並列化したい作業）
   - Claude の subagent: 軽微な確認や短い探索
 - 常駐方針は `policy/core.md`（共通）に、`policy/claude.md`（Claude 用）または `policy/agy.md`（agy 用）を組み合わせて配置されます。配置は `scripts/deploy-machine.sh` が行います
-- 状態は、リポジトリ直下の `.orca/handoff.md` に1つだけ持ちます（git 管理外）。指示役が交代しても、この状態ファイルから引き継ぎます
+- 状態の正本は、git の共通ディレクトリ（`<common-dir>/orca/handoff.md`）に1つだけ持ちます。各 worktree の `.orca/handoff.md`（git 管理外）は、`orca-sync` が正本と同期します。指示役が交代しても、この状態ファイルから引き継ぎます
 
 ## 環境
 
@@ -34,6 +34,22 @@ Orca のセッション内では、次の1行で指示役として始まりま�
 
 ターミナルからは `orca-director` を使います。
 
+### Orca デスクトップ版（GUI）での使い方
+
+Orca のデスクトップ版では、ターミナルを使わずに次の手順で指示役を始められます。着任、状態の同期、二重着任の検知は `orca-sync` が自動で行います。worktree を指示役用に固定する必要はありません。
+
+1. Orca で新しい worktree を作る（作成時に `setup-session.sh` が `orca-sync` を実行し、進行中の計画を取り込みます）
+2. 任意の worktree で Claude か agy を起動する
+3. Quick Commands の「`orca 開始: <依頼>`」（新しい計画）か「`orca 再開`」（状態ファイルから再開）を送る
+
+指示役になったエージェントは、最初に `orca-sync --claim <自分>` を実行します（`orca 開始` のときは `--new` を付けます）。`orca-director` 経由で起動した場合は、この処理を省略します。
+
+- **二重着任の警告**: 別の worktree・別の指示役が10分以内に状態を更新していると、警告を出して終了コード 3 で止まります。前の指示役が止まっていることを確認し、了承したうえで `--force` を付けて再実行します（エージェントが再実行します）
+- **未完了の計画がある新規開始**: `orca 開始` で未完了（`in_progress` / `needs_human`）の計画があると、終了コード 4 で止まります。破棄してよいことを確認したうえで `--force` を付けて再実行します。complete の計画は `<common-dir>/orca/archive/` に保管してから新しく始まります
+- **枠切れ時**: 止まったセッションとは別のエージェントを起動し、「`orca 再開`」を送ります。10分以内なら二重着任の警告が出るため、前のセッションが止まっていることを確認して了承します
+- **ローカル指示役**: GUI からは起動できません。Orca のターミナルで `orca-director --provider local` を実行します。枠切れの交代はターミナルで `orca-director exhausted claude 5h && orca-director` を実行します
+- **agy の注意点**: agy には Claude の Stop フック相当が無いため、agy の指示役が更新した状態は、次に `orca-sync` が走ったとき（次の着任、worktree 作成、Claude の応答終了）に全 worktree から回収されます。回収前に agy の指示役の worktree を削除すると、その分の更新は失われます
+
 ### 新規開始
 
 ```bash
@@ -41,7 +57,7 @@ cd ~/work/my-repo
 orca-director --task "ログイン画面のバリデーションを追加する"
 ```
 
-`--task` を付けると、状態ファイルの計画を作るところから始まります。local は計画を作れないため、`--task` では起動できません。新規開始は claude か agy で行い、`--provider claude` のように指定してください（`--provider` を省略すると、使えるプロバイダの先頭が選ばれるため、local になると失敗します）。
+`--task` を付けると、状態ファイルの計画を作るところから始まります。local は計画を作れないため、`--task` の新規開始では選ばれません（`--provider local` を指定すると失敗します）。新規開始は claude か agy で行い、`--provider claude` のように指定してもかまいません。
 
 ### 再開
 
@@ -67,7 +83,8 @@ orca-director exhausted claude 5h && orca-director
   - `core.md`（共通）、`claude.md`（Claude 固有）、`agy.md`（agy 固有。worker のモデル対応表を含みます）
 - `scripts/` — セットアップとプロバイダの起動スクリプト
   - `setup-windows.ps1`（Windows 側）、`setup-wsl.sh`（WSL 側）、`setup-oracle.sh`（Oracle 側）、`install-agents.sh`（CLI 導入、共通）
-  - `deploy-machine.sh`（マシン単位の配置。方針、subagent、コマンド、opencode 定義）
+  - `deploy-machine.sh`（マシン単位の配置。CLI の導入、方針、subagent、コマンド、opencode 定義、Claude の Stop フックと許可）
+  - `orca-sync.sh`（状態ファイルの同期と着任。`~/.local/bin/orca-sync` に配置されます）
   - `setup-ollama.sh`（ローカル LLM の設定）
   - `orca-director.sh`（指示役の入口。`~/.local/bin/orca-director` に配置されます）
   - `loop-director.sh`（ローカル指示役のループ制御。`~/.local/bin/loop-director` に配置されます）

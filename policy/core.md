@@ -9,10 +9,17 @@ Orca 上の Claude Code / agy / ローカル（opencode）に共通の常駐方�
   - `orca 再開` … 状態ファイルから再開する
 - 指示役はどのプロバイダでも同じ規範で動きます。前任が別のプロバイダでも、状態ファイルだけを根拠に引き継ぎます
 
+## 着任処理（指示役になったら最初に1回）
+
+- `orca-sync --claim <claude|agy>` を実行します（`orca 開始` のときは `--new` も付けます）。全 worktree から最新の状態ファイルを取り込み、ヘッダを書き、着任を記録します
+- 依頼文に「着任処理は orca-director が実行済み」とある場合は省略します
+- 終了コード 3（別の指示役が直近に更新している）または 4（未完了の計画がある）の場合は、作業を始めずに出力の内容を人間に伝え、指示を待ちます。人間が了承した場合のみ `--force` を付けて再実行します
+- `orca-sync` が無い環境では、`.orca/handoff.md` を直接読み書きし、ヘッダの `director:` も自分で更新します
+
 ## 状態ファイル
 
-- 場所はリポジトリルートの `.orca/handoff.md` に固定します（git 管理外）。別のファイルで状態を管理しません
-- 先頭3行はヘッダです。`available:` と `director:` は起動スクリプト（orca-director）が書き、あなたは `status:` だけを更新します
+- 場所はリポジトリルートの `.orca/handoff.md` に固定します（git 管理外）。別のファイルで状態を管理しません。worktree 間の同期は `orca-sync` が行うため、他の worktree のファイルは参照しません
+- 先頭3行はヘッダです。`available:` と `director:` は `orca-sync` が書き、あなたは `status:` だけを更新します
   ```
   status: in_progress | complete | needs_human
   available: <使えるプロバイダ>

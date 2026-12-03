@@ -5,9 +5,11 @@
 #   常駐方針   policy/core.md + claude.md → ~/.claude/CLAUDE.md（マーカーブロック）
 #              policy/core.md + agy.md    → ~/.gemini/GEMINI.md（マーカーブロック）
 #   subagent   claude-agents の .claude/agents → ~/.claude/agents/（無いファイルだけ追加）
-#   コマンド   orca-director / loop-director → ~/.local/bin/、状態ファイルの雛形 → ~/.local/share/orca/
+#   CLI        claude / agy が無ければ公式インストーラーで導入
+#   コマンド   orca-director / orca-sync / loop-director → ~/.local/bin/、状態ファイルの雛形 → ~/.local/share/orca/
 #   opencode   director-local / judge → ~/.config/opencode/agents/（上書き）
 #              opencode.json → 無ければ配置、あれば jq でモデル設定だけ差し替え
+#   Claude     ~/.claude/settings.json に Stop フック（orca-sync）と orca-sync の許可を追記
 #
 # clone から実行しても、curl | bash で実行してもよい。後者は ORCA_REF（既定: main）の版を取得する。
 #   curl -fsSL https://raw.githubusercontent.com/shiki-01/orca-setup/main/scripts/deploy-machine.sh | bash
@@ -73,6 +75,13 @@ mkdir -p "$STATE_DIR"
 exec 9>"$STATE_DIR/deploy.lock"
 flock 9
 
+# 0. CLI の導入（無いものだけ。ログインは対話操作のため手動。ORCA_NO_INSTALL=1 で省略）
+if [ -z "${ORCA_NO_INSTALL:-}" ]; then
+  export PATH="$HOME/.local/bin:$PATH"
+  command -v claude >/dev/null 2>&1 || { log "claude を導入します"; curl -fsSL https://claude.ai/install.sh | bash || log "claude の導入に失敗しました"; }
+  command -v agy >/dev/null 2>&1 || { log "agy を導入します"; curl -fsSL https://antigravity.google/cli/install.sh | bash || log "agy の導入に失敗しました"; }
+fi
+
 # 1. 常駐方針
 CORE="$(src policy/core.md)"
 deploy_policy "$HOME/.claude/CLAUDE.md" "$CORE" "$(src policy/claude.md)"
@@ -94,7 +103,26 @@ fi
 # 3. コマンドと雛形
 install_file "$(src scripts/orca-director.sh)" "$HOME/.local/bin/orca-director" 755
 install_file "$(src scripts/loop-director.sh)" "$HOME/.local/bin/loop-director" 755
+install_file "$(src scripts/orca-sync.sh)" "$HOME/.local/bin/orca-sync" 755
 install_file "$(src templates/handoff.md)" "$DATA_DIR/handoff.md"
+
+# 3b. Claude Code の設定（jq がある場合のみ。既存の設定は保持して追記する）
+#   - Stop フック: 応答のたびに orca-sync で状態ファイルを正本へ退避する（.orca が無いリポジトリでは何もしない）
+#   - 権限: orca-sync の実行を毎回確認しない
+CS="$HOME/.claude/settings.json"
+if command -v jq >/dev/null 2>&1; then
+  [ -f "$CS" ] || echo '{}' > "$CS"
+  HOOK_CMD='[ -d .orca ] && command -v orca-sync >/dev/null 2>&1 && orca-sync --quiet; true'
+  jq --arg cmd "$HOOK_CMD" '
+    .permissions.allow = ((.permissions.allow // []) + ["Bash(orca-sync:*)"] | unique)
+    | if ([.hooks.Stop[]?.hooks[]?.command] | index($cmd)) then .
+      else .hooks.Stop = ((.hooks.Stop // []) + [{ "hooks": [{ "type": "command", "command": $cmd }] }])
+      end
+  ' "$CS" > "$WORK/settings.json"
+  install_file "$WORK/settings.json" "$CS"
+else
+  log "jq が無いため、Claude Code の設定（Stop フックと orca-sync の許可）を飛ばしました"
+fi
 
 # 4. opencode（エージェント定義はこのリポジトリが正本のため上書きする）
 install_file "$(src templates/agents/director-local.md)" "$OC_DIR/agents/director-local.md"

@@ -27,9 +27,12 @@
 - `~/.claude/CLAUDE.md` と `~/.gemini/GEMINI.md` に `orca-policy` のブロックが含まれているか
 - `~/.claude/agents/` にある subagent 定義の一覧
 - `orca-director status` の出力（利用可能なプロバイダ）
+- `command -v orca-sync` で `orca-sync` が `~/.local/bin/` に存在するか
+- `~/.claude/settings.json` に、`orca-sync --quiet` を実行する Stop フックと、`Bash(orca-sync:*)` の許可が含まれているか（ファイルの内容を読むだけで、変更はしません）
 - このリポジトリの `AGENTS.md` が存在するか。存在する場合は `CLAUDE.md` と `GEMINI.md` が `@AGENTS.md` を参照しているか
 - `.git/info/exclude` に `/.orca/` が含まれているか
 - `.orca/setup.sh` と `.orca/handoff.md` が存在するか（`.orca/handoff.md` は `orca-director` の実行後に存在します）
+- 状態ファイルの正本 `$(git rev-parse --git-common-dir)/orca/handoff.md` が存在するか。存在する場合は、先頭3行を `.orca/handoff.md` の先頭3行と比べ、同期されているかを確認します（`orca-sync` は実行せず、読むだけにします）
 - `git status` に、`.orca/` や `CLAUDE.md` などの配置物による差分が出ていないか
 
 ## 3. 委任の実行確認

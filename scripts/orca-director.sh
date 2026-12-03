@@ -91,55 +91,16 @@ ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || die "git リポジトリ�
 cd "$ROOT" || die "リポジトリルートへ移動できません"
 HANDOFF="$ROOT/.orca/handoff.md"
 LOCK="$ROOT/.orca/director.lock"
-BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null | tr '/' '_')"
-BACKUP="$(git rev-parse --path-format=absolute --git-common-dir)/orca/handoff-${BRANCH:-detached}.md"
+SYNC="$SCRIPT_DIR/orca-sync.sh"
+[ -f "$SYNC" ] || SYNC="$(command -v orca-sync 2>/dev/null || true)"
+[ -n "$SYNC" ] || die "orca-sync が見つかりません（deploy-machine.sh を実行してください）"
 
-ensure_handoff() {
-  mkdir -p "$ROOT/.orca"
-  # .orca/ は git 管理外にする（.gitignore ではなく info/exclude。全 worktree で共有され、コミット差分が出ない）
-  local exclude
-  exclude="$(git rev-parse --path-format=absolute --git-path info/exclude)"
-  mkdir -p "$(dirname "$exclude")"
-  touch "$exclude"
-  grep -qx '/.orca/' "$exclude" || echo '/.orca/' >> "$exclude"
-
-  if [ ! -f "$HANDOFF" ] && [ -f "$BACKUP" ]; then
-    cp "$BACKUP" "$HANDOFF"
-    echo "[orca] 退避していた状態ファイルを復元しました"
-  fi
-  if [ ! -f "$HANDOFF" ]; then
-    if [ -f "$SCRIPT_DIR/../templates/handoff.md" ]; then
-      cp "$SCRIPT_DIR/../templates/handoff.md" "$HANDOFF"
-    elif [ -f "${XDG_DATA_HOME:-$HOME/.local/share}/orca/handoff.md" ]; then
-      cp "${XDG_DATA_HOME:-$HOME/.local/share}/orca/handoff.md" "$HANDOFF"
-    else
-      printf 'status: in_progress\navailable:\ndirector:\n\n# 目的\n\n# 計画\n\n# 未決の判断\n\n# 稼働中の worker\n\n# 履歴\n\n# 次の作業\n' > "$HANDOFF"
-    fi
-  fi
-}
-
-set_header() {
-  # $1: キー, $2: 値。先頭3行の中にあれば置換し、無ければ status の次へ挿入する
-  local key="$1" val="$2"
-  if head -n 3 "$HANDOFF" | grep -q "^$key:"; then
-    sed -i "1,3s|^$key:.*|$key: $val|" "$HANDOFF"
-  else
-    sed -i "1a $key: $val" "$HANDOFF"
-  fi
-}
-
-header() { head -n 3 "$HANDOFF"; }
-status_value() { head -n 1 "$HANDOFF" | sed -n 's/^status:[[:space:]]*//p' | tr -d '[:space:]'; }
-has_plan() { grep -qE '^- \[[ x]\] S[0-9]+' "$HANDOFF"; }
-
-backup_handoff() {
-  [ -f "$HANDOFF" ] || return 0
-  mkdir -p "$(dirname "$BACKUP")"
-  cp "$HANDOFF" "$BACKUP"
-}
+status_value() { head -n 1 "$HANDOFF" 2>/dev/null | sed -n 's/^status:[[:space:]]*//p' | tr -d '[:space:]'; }
+has_plan() { grep -qE '^- \[[ x]\] S[0-9]+' "$HANDOFF" 2>/dev/null; }
 
 if [ "${1:-}" = "status" ]; then
-  [ -f "$HANDOFF" ] && header || echo "状態ファイルはまだありません: $HANDOFF"
+  bash "$SYNC" --quiet
+  [ -f "$HANDOFF" ] && head -n 3 "$HANDOFF" || echo "状態ファイルはまだありません"
   echo "利用可能: $(available_list)"
   [ -f "$LOCK" ] && echo "使用中: $(cat "$LOCK")"
   exit 0
@@ -158,9 +119,7 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-ensure_handoff
-
-# 二重起動の防止（同じリポジトリで指示役は1つだけ）
+# 二重起動の防止（この worktree で動いているプロセス）
 if [ -f "$LOCK" ] && [ "$FORCE" -ne 1 ]; then
   read -r lock_pid lock_provider lock_host _ < "$LOCK"
   if [ "$lock_host" = "$(hostname)" ] && kill -0 "$lock_pid" 2>/dev/null; then
@@ -170,33 +129,37 @@ fi
 
 AVAILABLE="$(available_list)"
 if [ -z "$PROVIDER" ]; then
-  for p in $AVAILABLE; do PROVIDER="$p"; break; done
+  for p in $AVAILABLE; do
+    # 新規開始は計画を作れるプロバイダから選ぶ
+    [ -n "$TASK" ] && [ "$p" = "local" ] && continue
+    PROVIDER="$p"; break
+  done
   [ -n "$PROVIDER" ] || die "使えるプロバイダがありません（orca-director status で確認してください）"
 else
   provider_ready "$PROVIDER" || die "$PROVIDER は使えません（未導入、枠切れ記録あり、または Ollama 未起動）"
 fi
 
+# 最新の状態ファイルを取り込んでから判断する
+bash "$SYNC" --quiet
+sync_args=(--claim "$PROVIDER")
+[ "$FORCE" -eq 1 ] && sync_args+=(--force)
 if [ -n "$TASK" ]; then
   [ "$PROVIDER" = "local" ] && die "ローカルは計画を作れないため、--task での新規開始はできません（claude か agy で計画を作ってください）"
-  sed -i '1s/^status:.*/status: in_progress/' "$HANDOFF"
-  PROMPT="orca 開始: $TASK"
+  sync_args+=(--new)
+  PROMPT="orca 開始: $TASK（着任処理は orca-director が実行済み）"
 else
   has_plan || die "状態ファイルに計画がありません。--task \"<依頼>\" を付けて開始してください"
   case "$(status_value)" in
     complete) die "状態は complete です。新しい作業は --task で開始してください" ;;
     needs_human)
-      [ "$PROVIDER" = "local" ] && die "needs_human のため、ローカルでは再開できません。「未決の判断」を解決するか、claude / agy で再開してください"
-      sed -i '1s/^status:.*/status: in_progress/' "$HANDOFF" ;;
+      [ "$PROVIDER" = "local" ] && die "needs_human のため、ローカルでは再開できません。「未決の判断」を解決するか、claude / agy で再開してください" ;;
   esac
-  PROMPT="orca 再開"
+  PROMPT="orca 再開（着任処理は orca-director が実行済み）"
 fi
-
-TIER="A"; [ "$PROVIDER" = "local" ] && TIER="B"
-set_header available "$AVAILABLE"
-set_header director "$PROVIDER (段階 $TIER) $(date '+%Y-%m-%d %H:%M')"
+bash "$SYNC" "${sync_args[@]}" || die "着任できませんでした（上の警告を確認し、問題なければ --force で再実行してください）"
 
 echo "$$ $PROVIDER $(hostname) $(date +%s)" > "$LOCK"
-cleanup() { rm -f "$LOCK"; backup_handoff; }
+cleanup() { rm -f "$LOCK"; bash "$SYNC" --quiet; }
 trap cleanup EXIT INT TERM
 
 echo "[orca] 指示役: $PROVIDER / 利用可能: $AVAILABLE"
@@ -215,7 +178,7 @@ case "$PROVIDER" in
     ;;
   local)
     LOOP="$SCRIPT_DIR/loop-director.sh"
-    [ -x "$LOOP" ] || LOOP="$(command -v loop-director 2>/dev/null || true)"
+    [ -f "$LOOP" ] || LOOP="$(command -v loop-director 2>/dev/null || true)"
     [ -n "$LOOP" ] || die "loop-director が見つかりません"
     bash "$LOOP" "$HANDOFF"
     ;;
