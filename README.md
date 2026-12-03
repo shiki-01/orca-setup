@@ -86,6 +86,7 @@ orca-director exhausted claude 5h && orca-director
   - `deploy-machine.sh`（マシン単位の配置。CLI の導入、方針、subagent、コマンド、opencode 定義、Claude と agy のフック、orca-sync の許可）
   - `orca-sync.sh`（状態ファイルの同期と着任。`~/.local/bin/orca-sync` に配置されます）
   - `orca-sync-hook.sh`（Claude と agy のフックから orca-sync を呼ぶ入口。`~/.local/bin/orca-sync-hook` に配置されます）
+  - `try-orca.sh`（使い捨ての試験用リポジトリで動作を確認する補助。手順は `docs/try-orca.md`）
   - `setup-ollama.sh`（ローカル LLM の設定）
   - `orca-director.sh`（指示役の入口。`~/.local/bin/orca-director` に配置されます）
   - `loop-director.sh`（ローカル指示役のループ制御。`~/.local/bin/loop-director` に配置されます）
