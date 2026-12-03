@@ -45,6 +45,13 @@ ollama pull "$BASE"
 ollama create local-9b -f "$MF_DIR/local-9b"
 echo "[ollama] local-9b を作成しました（元: $BASE、num_ctx: $CTX）"
 
+# opencode 側の文脈長も合わせる（ずれると圧縮の判断が狂う）
+OC="$HOME/.config/opencode/opencode.json"
+if [ -f "$OC" ] && command -v jq >/dev/null 2>&1; then
+  jq --argjson c "$CTX" '.provider.ollama.models["local-9b"].limit.context = $c' "$OC" > "$OC.tmp" && mv "$OC.tmp" "$OC"
+  echo "[ollama] opencode.json の文脈長を $CTX に合わせました"
+fi
+
 # 旧構成のモデルが残っていれば案内する
 if ollama list 2>/dev/null | grep -qE '^(director-9b|judge-14b)'; then
   echo "[ollama] 旧構成のモデルが残っています。不要なら削除してください: ollama rm director-9b judge-14b"

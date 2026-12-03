@@ -6,13 +6,21 @@
 
 大半の手順は `scripts/` のスクリプトで実行できます。順序は次の通りです。
 
-1. Windows 側で `scripts/setup-windows.ps1` を実行する（Orca の導入確認と SSH 鍵の用意）
-2. WSL（Arch）側で `scripts/setup-wsl.sh` を実行する（CLI の導入、常駐方針の配置、sshd の設定）
+1. Windows 側で `scripts/setup-windows.ps1` を実行する（Orca の導入確認、SSH 鍵の用意、Windows 側の常駐方針の配置）
+2. WSL（Arch）側で `scripts/setup-wsl.sh` を実行する（CLI の導入、マシン単位の配置、sshd の設定）
 3. ログイン（agy の Google OAuth、Claude のログイン）を手動で行う
-4. `scripts/verify.sh` で導入状態を確認する
-5. Orca の GUI 設定（Agent Permissions、既定シェル、プリセット登録）を手動で行う
+4. ローカル指示役を使う場合は、WSL 側で `scripts/setup-ollama.sh` を実行する（[local-director.md](local-director.md) 参照）
+5. `scripts/verify.sh` で導入状態を確認する
+6. Orca の GUI 設定（Agent Permissions、既定シェル、Quick Commands の登録）を手動で行う
 
-常駐方針（`policy/director.md`）は、setup スクリプトが各 CLI のグローバルファイル（`~/.claude/CLAUDE.md` と `~/.gemini/GEMINI.md`）へマーカーブロックとして配置します。既存の内容は保持され、再実行時はブロックだけが差し替わります。方針を更新した場合は `scripts/deploy-policy.sh` を再実行してください。
+マシン単位の配置は `scripts/deploy-machine.sh` が行います（`setup-wsl.sh` から呼ばれます）。次の内容を配置します。
+
+- 常駐方針: `~/.claude/CLAUDE.md` に `policy/core.md` と `policy/claude.md`、`~/.gemini/GEMINI.md` に `policy/core.md` と `policy/agy.md` を、マーカーブロックとして配置します。ブロック以外の既存の内容は保持され、再実行時はブロックだけが差し替わります
+- subagent: `~/.claude/agents/` へ、無いファイルだけを追加します
+- コマンド: `orca-director` と `loop-director` を `~/.local/bin/` へ配置します
+- opencode: `~/.config/opencode/` のエージェント定義を上書きし、`opencode.json` のモデル設定を差し替えます
+
+方針を更新した場合は、WSL 側で `scripts/deploy-machine.sh` を再実行してください。Windows ネイティブの CLI 側の方針は、`scripts/setup-windows.ps1` を再実行して更新します。
 
 以下の各節は、手動で実施する場合の詳細と、スクリプトが何をしているかの対応です。
 
@@ -27,7 +35,7 @@
 ### agy（Antigravity CLI）
 
 1. 公式 install.sh で導入する（`~/.local/bin/agy` に配置される）
-2. WSL 側で `agy` を単体起動し、ブラウザの Google OAuth でサインインする（アカウントは kishintorii@gmail.com、Google AI Pro 学割を契約済み）
+2. WSL 側で `agy` を単体起動し、ブラウザの Google OAuth でサインインする（Google AI Pro を契約しているアカウント）
    - ブラウザが自動で開かない場合は、ターミナルに表示される認証 URL を Windows 側のブラウザで開き、コードをターミナルへ貼る
    - 再ログインは `/logout` → `/login` で行う
 3. `/usage` でプラン表示とモデル一覧を確認する（Pro のモデルが解放されていること）
@@ -54,13 +62,20 @@
 ## 4. リポジトリ登録とプリセット
 
 1. 対象リポジトリを Add Repo で登録する
-2. `docs/worker-usage.md` のモデル対応表に従い、役割ごとの指示文を Quick Commands の agent-prompt presets に登録する（プロジェクトスコープ）。あわせて、指示役代行の `templates/director-neon.md` もプリセットに登録する（agy 単体運用への切り替え用）
-3. 指示文の正本は claude-agents の `.claude/agents/` とし、プリセットはそのコピーとして扱う。更新時は正本から貼り直す
+2. リポジトリ設定（セッション開始時のスクリプト）に、[session-setup.md](session-setup.md) の起点の1行を登録する
+3. Quick Commands に、次の2つのプリセットを登録する（プロジェクトスコープ）
+   - `orca 開始: <依頼>`（新しい計画を立てて始める）
+   - `orca 再開`（状態ファイルから再開する）
+
+役割ごとの指示文（worker 向け）や、指示役代行用のプリセットは不要です。worker の振り分けは常駐方針（`policy/`）が担います。
 
 ## 5. 動作確認チェックリスト
 
 - [ ] Claude と agy が Settings → Agents に表示される
 - [ ] Agent Permissions が Manual
 - [ ] 既定シェルが WSL（または SSH ホスト方式で WSL に接続できる）
+- [ ] `orca-director status` で claude と agy が「利用可能」に含まれる
 - [ ] agy の `/usage` で Pro のモデル（Neon、Carbon、Sonnet 5.5、Opus 5.5）が選べる
-- [ ] 試験用の worktree を作成し、agy worker に短いタスクを実行させて差分が返る
+- [ ] Quick Commands に「orca 開始」「orca 再開」が登録されている
+- [ ] 試験用の worktree で `orca-director --task "<短い依頼>"` を実行し、指示役が計画を作って `.orca/handoff.md` に書く
+- [ ] 上の実行後も `git status` に差分が出ない（`.orca/` が管理外になっている）
