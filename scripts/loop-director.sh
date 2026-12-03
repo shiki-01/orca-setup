@@ -31,7 +31,7 @@ fi
 # 指してしまう）で外部アクセスになると、ヘッドレス実行では権限が自動拒否される
 MEMO_ABS="$(cd "$(dirname "$MEMO")" && pwd)/$(basename "$MEMO")"
 MEMO="$MEMO_ABS"
-PROMPT="引き継ぎメモは $MEMO_ABS です。このファイルだけを状態管理の正本とし、TODO.md 等の別ファイルを新たに作って状態を管理しないでください。メモを読み、状態行を確認してください。メモで完了済みと記録された作業は再調査・再実施の対象にしません。「次の作業」に列挙された未完了の作業だけを進め、ターンを終える際は状態行と残ステップを $MEMO_ABS へ必ず更新してください。全ステップが完了したら状態行を complete に、自分で決めないことに当たったら needs_human にしてください。作業場所はカレントディレクトリ（リポジトリルート）のみとし、リポジトリ外（~/.orca 等）へはアクセスしないでください。worktree は新規作成しないでください。"
+PROMPT_BASE="あなたはループ制御で起動されています。引き継ぎメモの内容は、このプロンプトの末尾に埋め込まれています。メモファイルを自分で読み書きしないでください。対象ファイルはプロジェクト内の相対パス（例: src/ui/shell.rs）で扱い、リポジトリ外へはアクセスしないでください。worktree は新規作成しないでください。メモで完了済みと記録された作業は再調査・再実施の対象にしません。「次の作業」に列挙された未完了の作業だけを進めてください。最終回答の最後の行に、状態を STATUS: in_progress / STATUS: complete / STATUS: needs_human のいずれか1行で必ず出力してください。全ステップが完了した場合のみ complete、自分で決めないことに当たった場合のみ needs_human としてください。"
 
 if ! command -v opencode >/dev/null 2>&1; then
   echo "opencode が見つかりません" >&2
@@ -91,6 +91,16 @@ read_status() {
   head -n 1 "$MEMO" | sed -n 's/^status:[[:space:]]*//p' | tr -d '[:space:]'
 }
 
+set_status_line() {
+  # モデルが最終回答で報告した STATUS を、スクリプト側で状態行へ反映する
+  local val="$1"
+  if head -n 1 "$MEMO" | grep -q '^status:'; then
+    sed -i "1s/^status:.*/status: $val/" "$MEMO"
+  else
+    sed -i "1i status: $val" "$MEMO"
+  fi
+}
+
 progress_fingerprint() {
   # メモの内容と作業ツリーの状態から、進捗判定用の指紋を作る
   if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
@@ -117,10 +127,23 @@ no_progress=0
 i=1
 while [ "$i" -le "$MAX_LOOPS" ]; do
   echo "--- ループ $i / $MAX_LOOPS ---"
+  # メモの内容をプロンプトへ埋め込む。モデルにパスで読ませると、長い絶対パスを
+  # 取り違えてリポジトリ外へアクセスし、権限で自動拒否されるため
+  run_prompt="$PROMPT_BASE
+
+--- 引き継ぎメモの内容 ---
+$(cat "$MEMO")
+--- ここまで ---"
+  log_tmp="$(mktemp)"
   if [ "$i" -eq 1 ]; then
-    opencode run "$PROMPT"
+    opencode run "$run_prompt" 2>&1 | tee "$log_tmp"
   else
-    opencode run -c "$PROMPT"
+    opencode run -c "$run_prompt" 2>&1 | tee "$log_tmp"
+  fi
+  reported="$(grep -E '^STATUS:[[:space:]]*(complete|needs_human|in_progress)' "$log_tmp" | tail -n 1 | sed -E 's/^STATUS:[[:space:]]*//' | tr -d '[:space:]')"
+  rm -f "$log_tmp"
+  if [ -n "$reported" ]; then
+    set_status_line "$reported"
   fi
 
   status="$(read_status)"
