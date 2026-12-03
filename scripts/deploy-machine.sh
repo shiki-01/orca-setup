@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# マシン単位の配置（環境ごとに1回。方針を更新したら再実行する。冪等）
+#
+# 配置内容:
+#   常駐方針   policy/core.md + claude.md → ~/.claude/CLAUDE.md（マーカーブロック）
+#              policy/core.md + agy.md    → ~/.gemini/GEMINI.md（マーカーブロック）
+#   subagent   claude-agents の .claude/agents → ~/.claude/agents/（無いファイルだけ追加）
+#   コマンド   orca-director / loop-director → ~/.local/bin/、状態ファイルの雛形 → ~/.local/share/orca/
+#   opencode   director-local / judge → ~/.config/opencode/agents/（上書き）
+#              opencode.json → 無ければ配置、あれば jq でモデル設定だけ差し替え
+#
+# clone から実行しても、curl | bash で実行してもよい。後者は ORCA_REF（既定: main）の版を取得する。
+#   curl -fsSL https://raw.githubusercontent.com/shiki-01/orca-setup/main/scripts/deploy-machine.sh | bash
+set -euo pipefail
+
+REF="${ORCA_REF:-main}"
+RAW="https://raw.githubusercontent.com/shiki-01/orca-setup/$REF"
+REPO_DIR=""
+if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
+  REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+  [ -f "$REPO_DIR/policy/core.md" ] || REPO_DIR=""
+fi
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/orca"
+DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/orca"
+OC_DIR="$HOME/.config/opencode"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+log() { [ -n "${ORCA_QUIET:-}" ] || echo "[deploy] $*"; }
+
+# 正本の取得（clone 内なら手元のファイル、無ければ raw URL）
+src() {
+  local path="$1" out="$WORK/$(echo "$1" | tr '/' '_')"
+  if [ -n "$REPO_DIR" ]; then
+    cp "$REPO_DIR/$path" "$out"
+  else
+    curl -fsSL --retry 3 --retry-delay 2 --connect-timeout 15 --max-time 60 "$RAW/$path" -o "$out"
+  fi
+  echo "$out"
+}
+
+# 内容が違う場合だけ置き換える
+install_file() {
+  local from="$1" to="$2" mode="${3:-644}"
+  mkdir -p "$(dirname "$to")"
+  if ! cmp -s "$from" "$to" 2>/dev/null; then
+    install -m "$mode" "$from" "$to"
+    log "更新: $to"
+  fi
+}
+
+deploy_policy() {
+  local target="$1"; shift
+  local body="$WORK/policy_body" next="$WORK/policy_next"
+  cat "$@" > "$body"
+  mkdir -p "$(dirname "$target")"
+  touch "$target"
+  {
+    awk '
+      /<!-- orca-policy:start -->/ { skip = 1; next }
+      /<!-- orca-policy:end -->/   { skip = 0; next }
+      skip == 0 { print }
+    ' "$target"
+    echo '<!-- orca-policy:start -->'
+    cat "$body"
+    echo '<!-- orca-policy:end -->'
+  } > "$next"
+  install_file "$next" "$target"
+}
+
+# 並列の worktree 作成から同時に呼ばれても壊れないよう、配置全体を排他にする
+mkdir -p "$STATE_DIR"
+exec 9>"$STATE_DIR/deploy.lock"
+flock 9
+
+# 1. 常駐方針
+CORE="$(src policy/core.md)"
+deploy_policy "$HOME/.claude/CLAUDE.md" "$CORE" "$(src policy/claude.md)"
+deploy_policy "$HOME/.gemini/GEMINI.md" "$CORE" "$(src policy/agy.md)"
+
+# 2. Claude の subagent（利用者が手を入れている可能性があるため、無いファイルだけ追加）
+if curl -fsSL --retry 3 --connect-timeout 15 --max-time 120 \
+    https://github.com/shiki-01/claude-agents/archive/refs/heads/main.tar.gz | tar -xz -C "$WORK" 2>/dev/null; then
+  mkdir -p "$HOME/.claude/agents"
+  for f in "$WORK"/claude-agents-main/.claude/agents/*; do
+    [ -e "$f" ] || continue
+    dest="$HOME/.claude/agents/$(basename "$f")"
+    [ -e "$dest" ] || { cp -r "$f" "$dest"; log "追加: $dest"; }
+  done
+else
+  log "claude-agents を取得できなかったため、subagent の配置を飛ばしました"
+fi
+
+# 3. コマンドと雛形
+install_file "$(src scripts/orca-director.sh)" "$HOME/.local/bin/orca-director" 755
+install_file "$(src scripts/loop-director.sh)" "$HOME/.local/bin/loop-director" 755
+install_file "$(src templates/handoff.md)" "$DATA_DIR/handoff.md"
+
+# 4. opencode（エージェント定義はこのリポジトリが正本のため上書きする）
+install_file "$(src templates/agents/director-local.md)" "$OC_DIR/agents/director-local.md"
+install_file "$(src templates/agents/judge.md)" "$OC_DIR/agents/judge.md"
+OC_TPL="$(src templates/opencode.json)"
+if [ ! -f "$OC_DIR/opencode.json" ]; then
+  install_file "$OC_TPL" "$OC_DIR/opencode.json"
+elif command -v jq >/dev/null 2>&1; then
+  jq --slurpfile t "$OC_TPL" '
+    . * ($t[0] | {compaction, agent, default_agent, model})
+    | .provider.ollama = $t[0].provider.ollama
+  ' "$OC_DIR/opencode.json" > "$WORK/opencode.json"
+  install_file "$WORK/opencode.json" "$OC_DIR/opencode.json"
+else
+  log "既存の opencode.json があり jq が無いため、モデル設定は手動で templates/opencode.json に合わせてください"
+fi
+
+case ":$PATH:" in
+  *":$HOME/.local/bin:"*) ;;
+  *) log "~/.local/bin が PATH にありません。シェルの設定に追加してください" ;;
+esac
+log "完了しました"

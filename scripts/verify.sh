@@ -18,16 +18,26 @@ check_cmd() {
 
 check_cmd agy
 check_cmd claude
+check_cmd orca-director
 
 # 常駐方針の配置確認
 for target in "$HOME/.claude/CLAUDE.md" "$HOME/.gemini/GEMINI.md"; do
   if grep -q '<!-- orca-policy:start -->' "$target" 2>/dev/null; then
     echo "OK   policy: 配置済み ($target)"
   else
-    echo "NG   policy: 未配置 ($target)。scripts/deploy-policy.sh を実行してください"
+    echo "NG   policy: 未配置 ($target)。scripts/deploy-machine.sh を実行してください"
     FAIL=1
   fi
 done
+
+# ローカル指示役（任意）
+if command -v ollama >/dev/null 2>&1; then
+  if ollama list 2>/dev/null | grep -q '^local-9b'; then
+    echo "OK   ollama: local-9b あり（ollama ps で 100% GPU を確認してください）"
+  else
+    echo "--   ollama: local-9b 未作成（ローカル指示役を使う場合は scripts/setup-ollama.sh）"
+  fi
+fi
 
 # WSL の場合のみ、SSH ホスト方式の sshd (Port 2222) を確認する
 if grep -qi microsoft /proc/version 2>/dev/null; then
@@ -45,7 +55,7 @@ cat <<'EOF'
   [ ] agy の /usage で Pro のモデル（Neon、Carbon、Sonnet 5.5、Opus 5.5）が選べる
   [ ] Orca の Settings -> Agents で Claude と agy が検出されている
   [ ] Agent Permissions が Manual になっている
-  [ ] Quick Commands のプリセット（役割ごとの指示文と、指示役代行の Neon 用）が登録されている
+  [ ] Orca のリポジトリ設定に setup-session.sh の起点の1行が登録されている
   [ ] 試験用の worktree で agy worker に短いタスクを実行させて差分が返る
 EOF
 

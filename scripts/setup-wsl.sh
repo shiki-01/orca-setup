@@ -14,8 +14,8 @@ fi
 # 1. エージェント CLI の導入
 bash "$SCRIPT_DIR/install-agents.sh"
 
-# 1b. 常駐方針の配置（~/.claude/CLAUDE.md と ~/.gemini/GEMINI.md）
-bash "$SCRIPT_DIR/deploy-policy.sh"
+# 1b. マシン単位の配置（常駐方針、subagent、orca-director、opencode の定義）
+bash "$SCRIPT_DIR/deploy-machine.sh"
 
 # 2. /etc/wsl.conf の systemd 有効化（SSH ホスト方式の前提）
 if grep -q '^systemd=true' /etc/wsl.conf 2>/dev/null; then
@@ -55,6 +55,11 @@ if [ -n "$PUBKEY" ]; then
   chmod 600 "$HOME/.ssh/authorized_keys"
 else
   echo "[sshd] Windows 側の公開鍵 (id_ed25519.pub) が見つかりません。先に setup-windows.ps1 を実行してください。" >&2
+fi
+
+# 4b. ローカル LLM（Ollama）は別スクリプト。導入済みなら案内だけ出す
+if command -v ollama >/dev/null 2>&1; then
+  echo "[ollama] ローカル指示役を使う場合は scripts/setup-ollama.sh を実行してください"
 fi
 
 # 5. sshd の起動（systemd が有効な場合のみ）

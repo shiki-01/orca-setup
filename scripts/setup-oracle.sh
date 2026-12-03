@@ -23,8 +23,8 @@ tailscale status 2>/dev/null | head -n 3 || true
 # 3. エージェント CLI の導入
 bash "$SCRIPT_DIR/install-agents.sh"
 
-# 3b. 常駐方針の配置（~/.claude/CLAUDE.md と ~/.gemini/GEMINI.md）
-bash "$SCRIPT_DIR/deploy-policy.sh"
+# 3b. マシン単位の配置（常駐方針、subagent、orca-director、opencode の定義）
+bash "$SCRIPT_DIR/deploy-machine.sh"
 
 cat <<'EOF'
 

@@ -1,1 +1,24 @@
-{"$schema":"https://opencode.ai/config.json","compaction":{"auto":true,"prune":true,"reserved":4096},"agent":{"explore":{"disable":true},"general":{"disable":true},"plan":{"disable":true}},"default_agent":"director-local","model":"ollama/director-9b","provider":{"ollama":{"models":{"director-9b":{"limit":{"context":32768,"output":4096},"name":"Director Qwen3.5 9B"},"judge-14b":{"limit":{"context":16384,"output":4096},"name":"Judge Qwen3 14B"}},"name":"Ollama","npm":"@ai-sdk/openai-compatible","options":{"baseURL":"http://localhost:11434/v1"}}}}
+{
+  "$schema": "https://opencode.ai/config.json",
+  "compaction": { "auto": true, "prune": true, "reserved": 4096 },
+  "agent": {
+    "explore": { "disable": true },
+    "general": { "disable": true },
+    "plan": { "disable": true }
+  },
+  "default_agent": "director-local",
+  "model": "ollama/local-9b",
+  "provider": {
+    "ollama": {
+      "name": "Ollama",
+      "npm": "@ai-sdk/openai-compatible",
+      "options": { "baseURL": "http://localhost:11434/v1" },
+      "models": {
+        "local-9b": {
+          "name": "Local Qwen3.5 9B",
+          "limit": { "context": 24576, "output": 4096 }
+        }
+      }
+    }
+  }
+}

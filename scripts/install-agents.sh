@@ -31,7 +31,7 @@ install_claude
 cat <<'EOF'
 
 次のログインは対話操作のため手動で行ってください。
-  1. agy を起動し、ブラウザの Google OAuth でサインインする（kishintorii@gmail.com）
+  1. agy を起動し、ブラウザの Google OAuth でサインインする
      - ブラウザが開かない場合は、表示される認証 URL をホスト側のブラウザで開く
      - 完了後、agy 内で /usage を実行し、Pro のモデルが選べることを確認する
   2. claude を起動し、Claude Pro のアカウントでログインする
