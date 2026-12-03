@@ -19,7 +19,7 @@ Windows ローカルで確立した運用を、Oracle Cloud の Orca Server へ�
 
 基本パッケージ、Tailscale、エージェント CLI の導入、マシン単位の配置は `scripts/setup-oracle.sh` で実行できます（内部で `scripts/deploy-machine.sh` を呼びます）。ログイン、Orca Cloud へのサインイン、Orca Server の設定は対話操作のため手動です。完了後は `scripts/verify.sh` で導入状態を確認します。
 
-`deploy-machine.sh` は、`claude` と `agy` が無ければ公式インストーラーで導入し、`orca-sync` を `~/.local/bin/` へ配置します。また `~/.claude/settings.json` に、応答ごとに状態ファイルを正本へ退避する Stop フックと `Bash(orca-sync:*)` の許可を追記します（既存の設定は保持されます。jq が必要です）。CLI の導入を省略する場合は `ORCA_NO_INSTALL=1` を付けます。
+`deploy-machine.sh` は、`claude` と `agy` が無ければ公式インストーラーで導入し、`orca-sync` を `~/.local/bin/` へ配置します。また `~/.claude/settings.json` に、応答ごとに状態ファイルを正本へ退避する Stop フックと `Bash(orca-sync:*)` の許可を、agy の `~/.gemini/antigravity-cli/hooks.json` と `~/.gemini/config/hooks.json` に Stop / PostInvocation フックを追記します（既存の設定は保持されます。jq が必要です）。CLI の導入を省略する場合は `ORCA_NO_INSTALL=1` を付けます。
 
 ### 1. インスタンスの初期設定
 

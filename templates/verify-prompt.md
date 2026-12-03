@@ -28,7 +28,8 @@
 - `~/.claude/agents/` にある subagent 定義の一覧
 - `orca-director status` の出力（利用可能なプロバイダ）
 - `command -v orca-sync` で `orca-sync` が `~/.local/bin/` に存在するか
-- `~/.claude/settings.json` に、`orca-sync --quiet` を実行する Stop フックと、`Bash(orca-sync:*)` の許可が含まれているか（ファイルの内容を読むだけで、変更はしません）
+- `~/.claude/settings.json` に、`orca-sync-hook stop` を実行する Stop フックと、`Bash(orca-sync:*)` の許可が含まれているか（ファイルの内容を読むだけで、変更はしません）
+- `~/.gemini/antigravity-cli/hooks.json` または `~/.gemini/config/hooks.json` に、`orca-sync` のフックセット（Stop / PostInvocation）が含まれているか
 - このリポジトリの `AGENTS.md` が存在するか。存在する場合は `CLAUDE.md` と `GEMINI.md` が `@AGENTS.md` を参照しているか
 - `.git/info/exclude` に `/.orca/` が含まれているか
 - `.orca/setup.sh` と `.orca/handoff.md` が存在するか（`.orca/handoff.md` は `orca-director` の実行後に存在します）

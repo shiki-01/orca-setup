@@ -19,7 +19,8 @@
 - 常駐方針: `~/.claude/CLAUDE.md` に `policy/core.md` と `policy/claude.md`、`~/.gemini/GEMINI.md` に `policy/core.md` と `policy/agy.md` を、マーカーブロックとして配置します。ブロック以外の既存の内容は保持され、再実行時はブロックだけが差し替わります
 - subagent: `~/.claude/agents/` へ、無いファイルだけを追加します
 - コマンド: `orca-director`、`loop-director`、`orca-sync` を `~/.local/bin/` へ配置します
-- Claude の設定: `~/.claude/settings.json` に、応答ごとに `orca-sync --quiet` で状態ファイルを正本へ退避する Stop フックと、`Bash(orca-sync:*)` の許可を追記します。既存の設定は保持されます（jq が必要です。無い場合は飛ばします）
+- フックの設定: 状態ファイルを正本へ退避する `orca-sync-hook` を、Claude は `~/.claude/settings.json` の Stop フックに、agy は `~/.gemini/antigravity-cli/hooks.json` と `~/.gemini/config/hooks.json` の Stop / PostInvocation フックに登録します。あわせて Claude に `Bash(orca-sync:*)` の許可を追記します。既存の設定は保持されます（jq が必要です。無い場合は飛ばします）
+- agy のフックは、ワークスペースを信頼済みにしないと動かない場合があります。agy の `/hooks` で `orca-sync` が表示されるかを確認してください
 - opencode: `~/.config/opencode/` のエージェント定義を上書きし、`opencode.json` のモデル設定を差し替えます
 
 方針を更新した場合は、WSL 側で `scripts/deploy-machine.sh` を再実行してください。Windows ネイティブの CLI 側の方針は、`scripts/setup-windows.ps1` を再実行して更新します。

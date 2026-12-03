@@ -6,10 +6,11 @@
 #              policy/core.md + agy.md    → ~/.gemini/GEMINI.md（マーカーブロック）
 #   subagent   claude-agents の .claude/agents → ~/.claude/agents/（無いファイルだけ追加）
 #   CLI        claude / agy が無ければ公式インストーラーで導入
-#   コマンド   orca-director / orca-sync / loop-director → ~/.local/bin/、状態ファイルの雛形 → ~/.local/share/orca/
+#   コマンド   orca-director / orca-sync / orca-sync-hook / loop-director → ~/.local/bin/、状態ファイルの雛形 → ~/.local/share/orca/
 #   opencode   director-local / judge → ~/.config/opencode/agents/（上書き）
 #              opencode.json → 無ければ配置、あれば jq でモデル設定だけ差し替え
-#   Claude     ~/.claude/settings.json に Stop フック（orca-sync）と orca-sync の許可を追記
+#   フック     Claude: ~/.claude/settings.json に Stop フックと orca-sync の許可を追記
+#              agy: ~/.gemini/antigravity-cli/hooks.json と ~/.gemini/config/hooks.json に Stop / PostInvocation
 #
 # clone から実行しても、curl | bash で実行してもよい。後者は ORCA_REF（既定: main）の版を取得する。
 #   curl -fsSL https://raw.githubusercontent.com/shiki-01/orca-setup/main/scripts/deploy-machine.sh | bash
@@ -104,24 +105,38 @@ fi
 install_file "$(src scripts/orca-director.sh)" "$HOME/.local/bin/orca-director" 755
 install_file "$(src scripts/loop-director.sh)" "$HOME/.local/bin/loop-director" 755
 install_file "$(src scripts/orca-sync.sh)" "$HOME/.local/bin/orca-sync" 755
+install_file "$(src scripts/orca-sync-hook.sh)" "$HOME/.local/bin/orca-sync-hook" 755
 install_file "$(src templates/handoff.md)" "$DATA_DIR/handoff.md"
 
-# 3b. Claude Code の設定（jq がある場合のみ。既存の設定は保持して追記する）
-#   - Stop フック: 応答のたびに orca-sync で状態ファイルを正本へ退避する（.orca が無いリポジトリでは何もしない）
-#   - 権限: orca-sync の実行を毎回確認しない
-CS="$HOME/.claude/settings.json"
+# 3b. フック（jq がある場合のみ。既存の設定は保持して追記する）
+#   応答やセッションの終了時に orca-sync-hook を呼び、状態ファイルを正本へ退避する
+#   （.orca が無いリポジトリでは何もしない）
+HOOK="$HOME/.local/bin/orca-sync-hook"
 if command -v jq >/dev/null 2>&1; then
+  # Claude Code: ~/.claude/settings.json の Stop フックと、orca-sync の実行許可
+  CS="$HOME/.claude/settings.json"
   [ -f "$CS" ] || echo '{}' > "$CS"
-  HOOK_CMD='[ -d .orca ] && command -v orca-sync >/dev/null 2>&1 && orca-sync --quiet; true'
-  jq --arg cmd "$HOOK_CMD" '
+  jq --arg cmd "$HOOK stop" '
     .permissions.allow = ((.permissions.allow // []) + ["Bash(orca-sync:*)"] | unique)
-    | if ([.hooks.Stop[]?.hooks[]?.command] | index($cmd)) then .
-      else .hooks.Stop = ((.hooks.Stop // []) + [{ "hooks": [{ "type": "command", "command": $cmd }] }])
-      end
+    | .hooks.Stop = ([.hooks.Stop[]? | select(([.hooks[]?.command] | map(test("orca-sync")) | any) | not)]
+                     + [{ "hooks": [{ "type": "command", "command": $cmd }] }])
   ' "$CS" > "$WORK/settings.json"
   install_file "$WORK/settings.json" "$CS"
+
+  # agy: hooks.json の "orca-sync" フックセット（Stop と PostInvocation）
+  #   読み込み先が版によって異なるとの情報があるため、既知の2か所へ同じ内容を置く
+  for AH in "$HOME/.gemini/antigravity-cli/hooks.json" "$HOME/.gemini/config/hooks.json"; do
+    mkdir -p "$(dirname "$AH")"
+    [ -s "$AH" ] || echo '{}' > "$AH"
+    jq --arg stop "$HOOK stop" --arg post "$HOOK post" '
+      .["orca-sync"] = {
+        "Stop":           [{ "hooks": [{ "type": "command", "command": $stop, "timeout": 30 }] }],
+        "PostInvocation": [{ "hooks": [{ "type": "command", "command": $post, "timeout": 30 }] }]
+      }
+    ' "$AH" > "$WORK/agy-hooks.json" && install_file "$WORK/agy-hooks.json" "$AH"
+  done
 else
-  log "jq が無いため、Claude Code の設定（Stop フックと orca-sync の許可）を飛ばしました"
+  log "jq が無いため、フック（Claude / agy）と orca-sync の許可の設定を飛ばしました"
 fi
 
 # 4. opencode（エージェント定義はこのリポジトリが正本のため上書きする）

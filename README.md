@@ -48,7 +48,7 @@ Orca のデスクトップ版では、ターミナルを使わずに次の手順
 - **未完了の計画がある新規開始**: `orca 開始` で未完了（`in_progress` / `needs_human`）の計画があると、終了コード 4 で止まります。破棄してよいことを確認したうえで `--force` を付けて再実行します。complete の計画は `<common-dir>/orca/archive/` に保管してから新しく始まります
 - **枠切れ時**: 止まったセッションとは別のエージェントを起動し、「`orca 再開`」を送ります。10分以内なら二重着任の警告が出るため、前のセッションが止まっていることを確認して了承します
 - **ローカル指示役**: GUI からは起動できません。Orca のターミナルで `orca-director --provider local` を実行します。枠切れの交代はターミナルで `orca-director exhausted claude 5h && orca-director` を実行します
-- **agy の注意点**: agy には Claude の Stop フック相当が無いため、agy の指示役が更新した状態は、次に `orca-sync` が走ったとき（次の着任、worktree 作成、Claude の応答終了）に全 worktree から回収されます。回収前に agy の指示役の worktree を削除すると、その分の更新は失われます
+- **フックによる退避**: Claude は応答の終了時（Stop フック）、agy は応答ごと（PostInvocation、20秒に1回まで）とセッション終了時（Stop フック）に、`orca-sync-hook` が状態ファイルを正本へ退避します。agy のフックは、ワークスペースを信頼済みにしないと動かない場合があります。フックが動かない環境でも、次に `orca-sync` が走ったとき（次の着任、worktree 作成）に全 worktree から回収されます
 
 ### 新規開始
 
@@ -83,8 +83,9 @@ orca-director exhausted claude 5h && orca-director
   - `core.md`（共通）、`claude.md`（Claude 固有）、`agy.md`（agy 固有。worker のモデル対応表を含みます）
 - `scripts/` — セットアップとプロバイダの起動スクリプト
   - `setup-windows.ps1`（Windows 側）、`setup-wsl.sh`（WSL 側）、`setup-oracle.sh`（Oracle 側）、`install-agents.sh`（CLI 導入、共通）
-  - `deploy-machine.sh`（マシン単位の配置。CLI の導入、方針、subagent、コマンド、opencode 定義、Claude の Stop フックと許可）
+  - `deploy-machine.sh`（マシン単位の配置。CLI の導入、方針、subagent、コマンド、opencode 定義、Claude と agy のフック、orca-sync の許可）
   - `orca-sync.sh`（状態ファイルの同期と着任。`~/.local/bin/orca-sync` に配置されます）
+  - `orca-sync-hook.sh`（Claude と agy のフックから orca-sync を呼ぶ入口。`~/.local/bin/orca-sync-hook` に配置されます）
   - `setup-ollama.sh`（ローカル LLM の設定）
   - `orca-director.sh`（指示役の入口。`~/.local/bin/orca-director` に配置されます）
   - `loop-director.sh`（ローカル指示役のループ制御。`~/.local/bin/loop-director` に配置されます）

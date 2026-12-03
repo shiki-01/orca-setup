@@ -6,7 +6,7 @@ Orca が worktree を作成するたびに自動実行される、リポジト�
 
 ## 処理内容（templates/setup-session.sh）
 
-1. マシン単位の配置（条件付き）: 最後の配置から24時間以上経過しているか、`~/.claude/CLAUDE.md` に方針のブロックが無い場合に限り、`deploy-machine.sh` を raw URL から取得して実行します。成功したら時刻を記録します。取得や実行に失敗した場合は警告を出し、既存の配置のまま続けます。`deploy-machine.sh` は CLI の導入、`orca-sync` の配置、`~/.claude/settings.json` への Stop フックと許可の追記も行います（詳細は [setup-windows.md](setup-windows.md) 参照）
+1. マシン単位の配置（条件付き）: 最後の配置から24時間以上経過しているか、`~/.claude/CLAUDE.md` に方針のブロックが無い場合に限り、`deploy-machine.sh` を raw URL から取得して実行します。成功したら時刻を記録します。取得や実行に失敗した場合は警告を出し、既存の配置のまま続けます。`deploy-machine.sh` は CLI の導入、`orca-sync` の配置、Claude（`~/.claude/settings.json`）と agy（`~/.gemini/antigravity-cli/hooks.json` ほか）へのフックの追記も行います（詳細は [setup-windows.md](setup-windows.md) 参照）
 2. `.orca/` を git 管理外にする: `.gitignore` ではなく `info/exclude` へ `/.orca/` を追加します。全 worktree で共有され、コミット差分は出ません
 3. 状態ファイルの取り込み: `orca-sync --quiet` を実行します。正本（`<common-dir>/orca/handoff.md`）と全 worktree の `.orca/handoff.md` のうち最も新しいものを正本と現在の worktree へ配るため、他の worktree で進行中の計画が、新しい worktree にも用意されます。`orca-sync` が無い場合は何もしません
 4. 入口ファイルの用意: リポジトリに `AGENTS.md` があり、`CLAUDE.md` / `GEMINI.md` が無い場合に限り、`@AGENTS.md` という1行の参照ファイルを作成し、`info/exclude` へ追加します。既存のファイルは触りません
