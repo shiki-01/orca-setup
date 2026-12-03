@@ -18,7 +18,9 @@ check_cmd() {
 
 check_cmd agy
 check_cmd claude
-check_cmd orca-director
+for c in orca-director orca-sync orca-sync-hook; do
+  if command -v "$c" >/dev/null 2>&1; then echo "OK   $c: $(command -v "$c")"; else echo "NG   $c: 未配置（scripts/deploy-machine.sh を実行してください）"; FAIL=1; fi
+done
 
 # 常駐方針の配置確認
 for target in "$HOME/.claude/CLAUDE.md" "$HOME/.gemini/GEMINI.md"; do
@@ -44,8 +46,7 @@ if grep -qi microsoft /proc/version 2>/dev/null; then
   if ss -tln 2>/dev/null | grep -q ':2222'; then
     echo "OK   sshd: Port 2222 で待受中"
   else
-    echo "NG   sshd: Port 2222 で待受していません（setup-wsl.sh の再実行、または WSL の再起動が必要な場合があります）"
-    FAIL=1
+    echo "--   sshd: Port 2222 で待受していません（SSH ホスト方式で Orca に接続する場合のみ必要。setup-wsl.sh の再実行か WSL の再起動で起動します）"
   fi
 fi
 
