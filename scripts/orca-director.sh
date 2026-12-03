@@ -91,8 +91,8 @@ ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" || die "git リポジトリ�
 cd "$ROOT" || die "リポジトリルートへ移動できません"
 HANDOFF="$ROOT/.orca/handoff.md"
 LOCK="$ROOT/.orca/director.lock"
-SYNC="$SCRIPT_DIR/orca-sync.sh"
-[ -f "$SYNC" ] || SYNC="$(command -v orca-sync 2>/dev/null || true)"
+SYNC="$(command -v orca-sync 2>/dev/null || true)"
+[ -n "$SYNC" ] || { [ -f "$SCRIPT_DIR/orca-sync.sh" ] && SYNC="$SCRIPT_DIR/orca-sync.sh"; }
 [ -n "$SYNC" ] || die "orca-sync が見つかりません（deploy-machine.sh を実行してください）"
 
 status_value() { head -n 1 "$HANDOFF" 2>/dev/null | sed -n 's/^status:[[:space:]]*//p' | tr -d '[:space:]'; }
@@ -122,7 +122,7 @@ done
 # 二重起動の防止（この worktree で動いているプロセス）
 if [ -f "$LOCK" ] && [ "$FORCE" -ne 1 ]; then
   read -r lock_pid lock_provider lock_host _ < "$LOCK"
-  if [ "$lock_host" = "$(hostname)" ] && kill -0 "$lock_pid" 2>/dev/null; then
+  if [ "$lock_host" = "$(uname -n)" ] && kill -0 "$lock_pid" 2>/dev/null; then
     die "別の指示役が動いています（$lock_provider, pid $lock_pid）。止めてから実行するか --force を付けてください"
   fi
 fi
@@ -158,7 +158,7 @@ else
 fi
 bash "$SYNC" "${sync_args[@]}" || die "着任できませんでした（上の警告を確認し、問題なければ --force で再実行してください）"
 
-echo "$$ $PROVIDER $(hostname) $(date +%s)" > "$LOCK"
+echo "$$ $PROVIDER $(uname -n) $(date +%s)" > "$LOCK"
 cleanup() { rm -f "$LOCK"; bash "$SYNC" --quiet; }
 trap cleanup EXIT INT TERM
 
@@ -177,8 +177,9 @@ case "$PROVIDER" in
     fi
     ;;
   local)
-    LOOP="$SCRIPT_DIR/loop-director.sh"
-    [ -f "$LOOP" ] || LOOP="$(command -v loop-director 2>/dev/null || true)"
+    # 配置先（~/.local/bin/loop-director）を優先し、clone から実行した場合だけ隣の .sh を使う
+    LOOP="$(command -v loop-director 2>/dev/null || true)"
+    [ -n "$LOOP" ] || { [ -f "$SCRIPT_DIR/orca-sync.sh" ] && LOOP="$SCRIPT_DIR/loop-director.sh"; }
     [ -n "$LOOP" ] || die "loop-director が見つかりません"
     bash "$LOOP" "$HANDOFF"
     ;;

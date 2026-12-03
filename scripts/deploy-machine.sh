@@ -106,6 +106,10 @@ install_file "$(src scripts/orca-director.sh)" "$HOME/.local/bin/orca-director" 
 install_file "$(src scripts/loop-director.sh)" "$HOME/.local/bin/loop-director" 755
 install_file "$(src scripts/orca-sync.sh)" "$HOME/.local/bin/orca-sync" 755
 install_file "$(src scripts/orca-sync-hook.sh)" "$HOME/.local/bin/orca-sync-hook" 755
+# 旧版が配置した自己更新付きのスクリプトは使わないため削除する
+for old in loop-director.sh orca-director.sh; do
+  [ -f "$HOME/.local/bin/$old" ] && { rm -f "$HOME/.local/bin/$old"; log "旧版を削除: ~/.local/bin/$old"; }
+done
 install_file "$(src templates/handoff.md)" "$DATA_DIR/handoff.md"
 
 # 3b. フック（jq がある場合のみ。既存の設定は保持して追記する）
