@@ -39,10 +39,42 @@ else
 fi
 
 # 2. モデルの作成（文脈長をモデルに固定する）
+#    元モデルが画像認識用の部分（2つ目の FROM）を持つ場合は、既定でそれを外した文字専用にする。
+#    指示役に画像は不要で、外すと VRAM を約 0.9GB 空けられる（ORCA_LOCAL_TEXT_ONLY=0 で無効）
 mkdir -p "$MF_DIR"
-printf 'FROM %s\nPARAMETER num_ctx %s\n' "$BASE" "$CTX" > "$MF_DIR/local-9b"
 ollama pull "$BASE"
-ollama create local-9b -f "$MF_DIR/local-9b"
+SRC_MF="$(ollama show --modelfile "$BASE")"
+FROMS="$(printf '%s\n' "$SRC_MF" | sed -n 's/^FROM //p')"
+if [ "${ORCA_LOCAL_TEXT_ONLY:-1}" = "1" ] && [ "$(printf '%s\n' "$FROMS" | grep -c .)" -gt 1 ]; then
+  # 最も大きい blob を本体とみなす（読めない場合は先頭の FROM）
+  MAIN=""; MAIN_SIZE=-1
+  while IFS= read -r f; do
+    sz="$(stat -c %s "$f" 2>/dev/null || sudo stat -c %s "$f" 2>/dev/null || echo 0)"
+    if [ "$sz" -gt "$MAIN_SIZE" ]; then MAIN="$f"; MAIN_SIZE="$sz"; fi
+  done <<< "$FROMS"
+  [ "$MAIN_SIZE" -gt 0 ] || MAIN="$(printf '%s\n' "$FROMS" | head -n 1)"
+  # 本体の FROM と、TEMPLATE / RENDERER / PARSER / PARAMETER を引き継ぐ（LICENSE は省く）
+  printf '%s\n' "$SRC_MF" | awk -v main="$MAIN" '
+    /^LICENSE """/ { skip = 1 }
+    skip { if (/"""$/ && !/^LICENSE """$/) skip = 0; else if (/^LICENSE """.*"""$/) skip = 0; next }
+    /^#/ { next }
+    /^FROM / { if ($2 == main) print; next }
+    /^PARAMETER num_ctx / { next }
+    { print }
+  ' > "$MF_DIR/local-9b"
+  echo "[ollama] 画像認識用の部分を外した文字専用モデルとして作成します"
+else
+  printf 'FROM %s\n' "$BASE" > "$MF_DIR/local-9b"
+fi
+printf 'PARAMETER num_ctx %s\n' "$CTX" >> "$MF_DIR/local-9b"
+
+# blob が ollama ユーザーの領域にあり読めない場合は、ollama ユーザーとして作成する
+if ! ollama create local-9b -f "$MF_DIR/local-9b"; then
+  echo "[ollama] 通常の権限で作成できなかったため、ollama ユーザーで再実行します"
+  tmp_mf="$(mktemp)"; cp "$MF_DIR/local-9b" "$tmp_mf"; chmod 644 "$tmp_mf"
+  sudo -u ollama ollama create local-9b -f "$tmp_mf"
+  rm -f "$tmp_mf"
+fi
 echo "[ollama] local-9b を作成しました（元: $BASE、num_ctx: $CTX）"
 
 # opencode 側の文脈長も合わせる（ずれると圧縮の判断が狂う）
