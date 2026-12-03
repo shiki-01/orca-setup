@@ -91,6 +91,8 @@ ollama rm director-9b judge-14b
 
 1. `ollama list` に `local-9b` がある
 2. `ollama ps` で、local-9b を読み込んだ状態の PROCESSOR が `100% GPU` である
+   - `setup-ollama.sh` は既定で、元モデルから画像認識用の部分を外した文字専用モデルを作ります。VRAM 8GB では Windows の画面表示に約 1.3GB を取られるため、画像認識付きの qwen3.5:9b（約 6.5GB）は収まらず、文字専用（約 5.7GB）で文脈長 24576 のまま `100% GPU` になることを確認しています。画像認識付きで作る場合は `ORCA_LOCAL_TEXT_ONLY=0` を付けます
+   - qwen3.5 は文脈長を下げても使用量がほとんど減りません。`100% GPU` にならない場合は、文脈長よりも先に、他に VRAM を使っているもの（ブラウザのハードウェアアクセラレーション等）を確認してください
    - `100% GPU` でない場合は、CPU と GPU の分割が起きています。`ORCA_LOCAL_CTX` を下げて `setup-ollama.sh` を再実行してください（例: `ORCA_LOCAL_CTX=16384 bash scripts/setup-ollama.sh`）
    - setup-ollama.sh は `~/.config/opencode/opencode.json` の `limit.context` も同じ値に合わせます（jq が必要）。deploy-machine.sh を再実行しても、この値は保持されます
 3. opencode のモデル選択に `Local Qwen3.5 9B` が出る
