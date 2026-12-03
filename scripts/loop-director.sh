@@ -3,6 +3,8 @@
 # complete / needs_human になるまで自動で再開するループ制御。
 # ターンが上限到達・エラー・モデル側の終了判断で終わっても、状態行が
 # in_progress の間は同じセッションへ続行を送る。
+# 起動時に、director-local のエージェント定義と自分自身を GitHub の最新版へ
+# 自動で反映してから開始する（取得に失敗した場合は既存のファイルで続ける）。
 #
 # 使い方:
 #   scripts/loop-director.sh <引き継ぎメモのパス> [最大反復回数]
@@ -30,6 +32,54 @@ if ! command -v opencode >/dev/null 2>&1; then
   echo "opencode が見つかりません" >&2
   exit 1
 fi
+
+RAW_BASE="https://raw.githubusercontent.com/shiki-01/orca-setup/main"
+AGENT_FILE="$HOME/.config/opencode/agents/director-local.md"
+
+self_update() {
+  # 自分自身の最新版があれば差し替えて1回だけ再実行する
+  if [ "${LOOP_DIRECTOR_UPDATED:-0}" = "1" ]; then
+    return 0
+  fi
+  if ! command -v curl >/dev/null 2>&1; then
+    return 0
+  fi
+  local tmp
+  tmp="$(mktemp)"
+  if curl -fsSL "$RAW_BASE/scripts/loop-director.sh" -o "$tmp"; then
+    if ! cmp -s "$tmp" "$0"; then
+      cp "$tmp" "$0"
+      chmod +x "$0" 2>/dev/null || true
+      rm -f "$tmp"
+      echo "loop-director.sh を最新版に更新しました。再実行します"
+      LOOP_DIRECTOR_UPDATED=1 exec "$0" "$@"
+    fi
+  fi
+  rm -f "$tmp"
+}
+
+update_agent_definition() {
+  # 最新の director-local 定義を取得して反映する
+  if ! command -v curl >/dev/null 2>&1; then
+    echo "curl が無いため、director-local の定義を更新できません。既存の定義で続けます" >&2
+    return 0
+  fi
+  local tmp
+  tmp="$(mktemp)"
+  if curl -fsSL "$RAW_BASE/templates/agents/director-local.md" -o "$tmp"; then
+    mkdir -p "$(dirname "$AGENT_FILE")"
+    if ! cmp -s "$tmp" "$AGENT_FILE" 2>/dev/null; then
+      cp "$tmp" "$AGENT_FILE"
+      echo "director-local の定義を最新版に更新しました"
+    fi
+  else
+    echo "director-local の定義を取得できませんでした。既存の定義で続けます" >&2
+  fi
+  rm -f "$tmp"
+}
+
+self_update "$@"
+update_agent_definition
 
 read_status() {
   # 状態行は引き継ぎメモの先頭行。形式: status: in_progress
