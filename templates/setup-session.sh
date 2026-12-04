@@ -7,7 +7,7 @@
 #   1. マシン単位の配置が古い（24時間以上前）か未実施なら、deploy-machine.sh を実行する
 #   2. .orca/ を git 管理外にする（.gitignore ではなく info/exclude。コミット差分を出さない）
 #   3. 他の worktree で進行中の状態ファイル（.orca/handoff.md）を取り込む
-#   4. リポジトリに AGENTS.md があり CLAUDE.md / GEMINI.md が無ければ、参照だけのファイルを用意する
+#   4. 入口ファイルの正本（AGENTS.md、無ければ CLAUDE.md）を参照するだけの CLAUDE.md / GEMINI.md を、無ければ用意する
 # だけを行う。プロジェクト固有の方針は AGENTS.md に書いて、リポジトリへコミットする。
 set -euo pipefail
 
@@ -37,11 +37,14 @@ add_exclude '/.orca/'
 # 2b. 状態ファイルの取り込み（他の worktree で進んでいる計画があれば、この worktree にも用意する）
 command -v orca-sync >/dev/null 2>&1 && orca-sync --quiet || true
 
-# 3. 入口ファイル（AGENTS.md を正とし、各 CLI 用は参照だけ）
-if [ -f AGENTS.md ]; then
+# 3. 入口ファイル（正本を1つ決め、他の CLI 用は参照だけを生成する）
+#    正本は AGENTS.md。無ければ既存の CLAUDE.md を正本とし、agy 用の GEMINI.md だけを生成する
+if [ -f AGENTS.md ]; then MAIN=AGENTS.md; elif [ -f CLAUDE.md ]; then MAIN=CLAUDE.md; else MAIN=""; fi
+if [ -n "$MAIN" ]; then
   for f in CLAUDE.md GEMINI.md; do
+    [ "$f" = "$MAIN" ] && continue
     if [ ! -e "$f" ]; then
-      printf '@AGENTS.md\n' > "$f"
+      printf '@%s\n' "$MAIN" > "$f"
       add_exclude "/$f"
     fi
   done

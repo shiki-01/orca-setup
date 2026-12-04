@@ -9,7 +9,7 @@ Orca が worktree を作成するたびに自動実行される、リポジト�
 1. マシン単位の配置（条件付き）: 最後の配置から24時間以上経過しているか、`~/.claude/CLAUDE.md` に方針のブロックが無い場合に限り、`deploy-machine.sh` を raw URL から取得して実行します。成功したら時刻を記録します。取得や実行に失敗した場合は警告を出し、既存の配置のまま続けます。`deploy-machine.sh` は CLI の導入、`orca-sync` の配置、Claude（`~/.claude/settings.json`）と agy（`~/.gemini/antigravity-cli/hooks.json` ほか）へのフックの追記も行います（詳細は [setup-windows.md](setup-windows.md) 参照）
 2. `.orca/` を git 管理外にする: `.gitignore` ではなく `info/exclude` へ `/.orca/` を追加します。全 worktree で共有され、コミット差分は出ません
 3. 状態ファイルの取り込み: `orca-sync --quiet` を実行します。正本（`<common-dir>/orca/handoff.md`）と全 worktree の `.orca/handoff.md` のうち最も新しいものを正本と現在の worktree へ配るため、他の worktree で進行中の計画が、新しい worktree にも用意されます。`orca-sync` が無い場合は何もしません
-4. 入口ファイルの用意: リポジトリに `AGENTS.md` があり、`CLAUDE.md` / `GEMINI.md` が無い場合に限り、`@AGENTS.md` という1行の参照ファイルを作成し、`info/exclude` へ追加します。既存のファイルは触りません
+4. 入口ファイルの用意: 正本を `AGENTS.md`（無ければ既存の `CLAUDE.md`）とし、`CLAUDE.md` / `GEMINI.md` のうち無いものを、正本を参照する1行（`@AGENTS.md` または `@CLAUDE.md`）で作成して `info/exclude` へ追加します。既存のファイルは触りません
 5. CLI の確認: `claude`、`agy`、`orca-sync` が無ければ警告を出すだけです。導入は `deploy-machine.sh`（手順1）が行います
 
 `.gitignore` は書き換えません。冪等であり、何回実行しても結果は同じです。
@@ -30,6 +30,7 @@ mkdir -p .orca && curl -fsSL https://raw.githubusercontent.com/shiki-01/orca-set
 - `AGENTS.md` はプロジェクト固有の方針を書き、**リポジトリへコミットします**
 - 以前は `.gitignore` に入れていたため、worktree の削除とともに消えていました。現在はコミット対象です
 - `CLAUDE.md` と `GEMINI.md` は、`AGENTS.md` を参照するだけの生成物です。内容の正本は `AGENTS.md` にあり、CLI 側のファイルを直接編集しません
+- 既に `CLAUDE.md` をコミットしているリポジトリは、そのまま `CLAUDE.md` を正本として使えます（`GEMINI.md` だけが `@CLAUDE.md` として生成されます）。Claude 専用の記述（subagent 名やスラッシュコマンド等）が多くなければ、`AGENTS.md` へ改名し、`CLAUDE.md` は削除して生成に任せる方が、どの CLI からも同じ内容で読めます
 
 ## 書き方の原則
 
