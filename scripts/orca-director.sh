@@ -14,7 +14,7 @@
 #   ORCA_CLAUDE_MODEL    Claude の指示役モデル（既定: sonnet）
 #   ORCA_AGY_CMD         agy の起動コマンド（既定: agy）
 #   ORCA_AGY_PROMPT_ARG  1 にすると、初回入力を agy の引数として渡す（既定は画面に表示して手入力）
-#   ORCA_OLLAMA_URL      ローカルの疎通確認先（既定: http://localhost:11434）
+#   ORCA_MAGNITUDE_URL   ローカルの疎通確認先（既定: http://127.0.0.1:10100）
 set -uo pipefail
 
 ORDER="${ORCA_PROVIDER_ORDER:-claude agy local}"
@@ -60,7 +60,7 @@ provider_ready() {
     agy) command -v "${ORCA_AGY_CMD:-agy}" >/dev/null 2>&1 ;;
     local)
       command -v opencode >/dev/null 2>&1 \
-        && curl -fsS --max-time 3 "${ORCA_OLLAMA_URL:-http://localhost:11434}/api/tags" >/dev/null 2>&1 ;;
+        && curl -fsS --max-time 3 "${ORCA_MAGNITUDE_URL:-http://127.0.0.1:10100}/inference/v1/models" >/dev/null 2>&1 ;;
     *) return 1 ;;
   esac
 }
@@ -136,7 +136,7 @@ if [ -z "$PROVIDER" ]; then
   done
   [ -n "$PROVIDER" ] || die "使えるプロバイダがありません（orca-director status で確認してください）"
 else
-  provider_ready "$PROVIDER" || die "$PROVIDER は使えません（未導入、枠切れ記録あり、または Ollama 未起動）"
+  provider_ready "$PROVIDER" || die "$PROVIDER は使えません（未導入、枠切れ記録あり、または Magnitude 未起動）"
 fi
 
 # 最新の状態ファイルを取り込んでから判断する

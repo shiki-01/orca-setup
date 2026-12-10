@@ -150,12 +150,12 @@ OC_TPL="$(src templates/opencode.json)"
 if [ ! -f "$OC_DIR/opencode.json" ]; then
   install_file "$OC_TPL" "$OC_DIR/opencode.json"
 elif command -v jq >/dev/null 2>&1; then
-  # setup-ollama.sh が合わせた文脈長は保持する
+  # 既存設定で調整された文脈長は保持する
   jq --slurpfile t "$OC_TPL" '
-    (.provider.ollama.models["local-9b"].limit.context // null) as $ctx
+    (.provider.magnitude.models["hf:unsloth/Qwen3.6-35B-A3B-MTP-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf"].limit.context // null) as $ctx
     | . * ($t[0] | {compaction, agent, default_agent, model})
-    | .provider.ollama = $t[0].provider.ollama
-    | if $ctx then .provider.ollama.models["local-9b"].limit.context = $ctx else . end
+    | .provider.magnitude = $t[0].provider.magnitude
+    | if $ctx then .provider.magnitude.models["hf:unsloth/Qwen3.6-35B-A3B-MTP-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf"].limit.context = $ctx else . end
   ' "$OC_DIR/opencode.json" > "$WORK/opencode.json"
   install_file "$WORK/opencode.json" "$OC_DIR/opencode.json"
 else

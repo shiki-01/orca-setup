@@ -33,11 +33,11 @@ for target in "$HOME/.claude/CLAUDE.md" "$HOME/.gemini/GEMINI.md"; do
 done
 
 # ローカル指示役（任意）
-if command -v ollama >/dev/null 2>&1; then
-  if ollama list 2>/dev/null | grep -q '^local-9b'; then
-    echo "OK   ollama: local-9b あり（ollama ps で 100% GPU を確認してください）"
+if command -v magnitude >/dev/null 2>&1; then
+  if curl -fsS --max-time 3 "http://127.0.0.1:10100/inference/v1/models" 2>/dev/null | grep -q 'Qwen3.6-35B-A3B-UD-Q4_K_XL'; then
+    echo "OK   magnitude: Qwen3.6-35B-A3B 応答あり"
   else
-    echo "--   ollama: local-9b 未作成（ローカル指示役を使う場合は scripts/setup-ollama.sh）"
+    echo "--   magnitude: 未起動またはモデル未選択（ローカル指示役を使う場合は magnitude serve を起動し、scripts/setup-magnitude.sh を確認してください）"
   fi
 fi
 

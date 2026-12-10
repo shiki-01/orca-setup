@@ -11,7 +11,7 @@ Orca をメインの開発環境として運用するための、セットアッ
 | --- | --- | --- |
 | claude（Sonnet、判断が難しい場面は Opus） | 段階 A | 計画の作成と変更、設計判断、差分レビュー、取り込み判断 |
 | agy（Gemini 4 Neon など） | 段階 A | 同上 |
-| local（Ollama の local-9b + opencode） | 段階 B | 既存の計画のステップ実行と、受け入れ条件との照合のみ |
+| local（Magnitude の Qwen3.6-35B-A3B + opencode） | 段階 B | 既存の計画のステップ実行と、受け入れ条件との照合のみ |
 
 - 役割の Bot 化は行いません。
 - 担い手は次の2種です。worker の詳細な使い分けと agy のモデル対応は `policy/` の方針に書いています
@@ -87,7 +87,7 @@ orca-director exhausted claude 5h && orca-director
   - `orca-sync.sh`（状態ファイルの同期と着任。`~/.local/bin/orca-sync` に配置されます）
   - `orca-sync-hook.sh`（Claude と agy のフックから orca-sync を呼ぶ入口。`~/.local/bin/orca-sync-hook` に配置されます）
   - `try-orca.sh`（使い捨ての試験用リポジトリで動作を確認する補助。手順は `docs/try-orca.md`）
-  - `setup-ollama.sh`（ローカル LLM の設定）
+  - `setup-magnitude.sh`（ローカル LLM の設定）
   - `orca-director.sh`（指示役の入口。`~/.local/bin/orca-director` に配置されます）
   - `loop-director.sh`（ローカル指示役のループ制御。`~/.local/bin/loop-director` に配置されます）
   - `verify.sh`（導入状態の確認）

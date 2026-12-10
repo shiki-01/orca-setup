@@ -1,7 +1,7 @@
 ---
 description: 判定専用。結果と受け入れ条件を渡すと、条件ごとに合否と根拠を返す。ファイルの変更やコマンド実行はしない
 mode: subagent
-model: ollama/local-9b
+model: magnitude/hf:unsloth/Qwen3.6-35B-A3B-MTP-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
 temperature: 0.1
 permission:
   edit: deny

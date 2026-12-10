@@ -1,7 +1,7 @@
 ---
 description: ローカル指示役（段階 B）。状態ファイルの計画に沿って未完了のステップを自分で実行し、受け入れ条件と照合する。判断が割れた場合のみ judge で再判定する
 mode: primary
-model: ollama/local-9b
+model: magnitude/hf:unsloth/Qwen3.6-35B-A3B-MTP-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf
 temperature: 0.2
 permission:
   task:

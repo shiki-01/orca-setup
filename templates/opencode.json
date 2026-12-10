@@ -7,16 +7,19 @@
     "plan": { "disable": true }
   },
   "default_agent": "director-local",
-  "model": "ollama/local-9b",
+  "model": "magnitude/hf:unsloth/Qwen3.6-35B-A3B-MTP-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf",
   "provider": {
-    "ollama": {
-      "name": "Ollama",
+    "magnitude": {
+      "name": "Magnitude (local)",
       "npm": "@ai-sdk/openai-compatible",
-      "options": { "baseURL": "http://localhost:11434/v1" },
+      "options": { "baseURL": "http://127.0.0.1:10100/inference/v1", "apiKey": "local" },
       "models": {
-        "local-9b": {
-          "name": "Local Qwen3.5 9B",
-          "limit": { "context": 24576, "output": 4096 }
+        "hf:unsloth/Qwen3.6-35B-A3B-MTP-GGUF/Qwen3.6-35B-A3B-UD-Q4_K_XL.gguf": {
+          "name": "Qwen3.6-35B-A3B (local)",
+          "tool_call": true,
+          "reasoning": false,
+          "limit": { "context": 32768, "output": 8192 },
+          "options": { "extraBody": { "reasoning_effort": "none" } }
         }
       }
     }
