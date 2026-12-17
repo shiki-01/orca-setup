@@ -18,6 +18,9 @@
 #   ORCA_PROVIDER_ORDER, ORCA_AGY_CMD, ORCA_OLLAMA_URL  available: の判定（orca-director と共通）
 set -uo pipefail
 
+# OS判定（macOSはBSD系コマンド、LinuxはGNU系。挙動が違う箇所だけ切り替える）
+case "$(uname -s)" in Darwin) IS_MAC=1 ;; *) IS_MAC=0 ;; esac
+
 QUIET=0
 CLAIM=""
 NEW=0
@@ -51,9 +54,23 @@ mkdir -p "$(dirname "$EXCLUDE")" "$CANON_DIR" "$ROOT/.orca"
 touch "$EXCLUDE"
 grep -qx '/.orca/' "$EXCLUDE" || echo '/.orca/' >> "$EXCLUDE"
 
-mtime() { stat -c %Y "$1" 2>/dev/null || echo 0; }
+mtime() {
+  if [ "$IS_MAC" -eq 1 ]; then stat -f %m "$1" 2>/dev/null || echo 0
+  else stat -c %Y "$1" 2>/dev/null || echo 0; fi
+}
 # 同じ秒内の更新を取り違えないよう、比較はナノ秒で行う
-mtime_ns() { date -r "$1" +%s%N 2>/dev/null || echo 0; }
+# macOSのdateは%Nが使えないため、statの小数秒付き更新時刻から組み立てる
+mtime_ns() {
+  if [ "$IS_MAC" -eq 1 ]; then
+    stat -f %Fm "$1" 2>/dev/null | awk -F. '{ printf "%s%09d", $1, substr($2 "000000000", 1, 9) }'
+  else
+    date -r "$1" +%s%N 2>/dev/null || echo 0
+  fi
+}
+# sedの-iはmacOS（BSD sed）では空の拡張子指定が要る
+sed_i() {
+  if [ "$IS_MAC" -eq 1 ]; then sed -i '' "$@"; else sed -i "$@"; fi
+}
 
 # 1. 最新の状態ファイルを探す（正本 + 全 worktree）
 newest=""; newest_t=0
@@ -70,7 +87,7 @@ done < <(git worktree list --porcelain | sed -n 's/^worktree //p')
 
 # 2. 正本と現在の worktree へ配る（更新時刻ごと複製し、比較を崩さない）
 if [ -n "$newest" ]; then
-  [ "$newest" = "$CANON" ] || cmp -s "$newest" "$CANON" || { cp -p "$newest" "$CANON"; say "正本を更新しました（元: $newest）"; }
+  [ "$newest" = "$CANON" ] || cmp -s "$newest" "$CANON" || { cp -p "$newest" "$CANON"; say "正本を更新しました（元: ${newest}）"; }
   [ "$newest" = "$LOCAL" ] || cmp -s "$newest" "$LOCAL" || { cp -p "$newest" "$LOCAL"; say "最新の状態ファイルを取り込みました"; }
 fi
 
@@ -137,17 +154,18 @@ case " $avail " in *" $CLAIM "*) ;; *) avail="$CLAIM${avail:+ $avail}" ;; esac
 
 set_header() {
   if head -n 3 "$LOCAL" | grep -q "^$1:"; then
-    sed -i "1,3s|^$1:.*|$1: $2|" "$LOCAL"
+    sed_i "1,3s|^$1:.*|$1: $2|" "$LOCAL"
   else
-    sed -i "1a $1: $2" "$LOCAL"
+    # BSD sedのaコマンドは1行形式を受け付けないため、先頭行の後へ差し込む形で書く
+    { head -n 1 "$LOCAL"; echo "$1: $2"; tail -n +2 "$LOCAL"; } > "$LOCAL.tmp" && mv "$LOCAL.tmp" "$LOCAL"
   fi
 }
 tier="A"; [ "$CLAIM" = "local" ] && tier="B"
-[ "$(status_value)" = "needs_human" ] && [ "$tier" = "A" ] && sed -i '1s/^status:.*/status: in_progress/' "$LOCAL"
+[ "$(status_value)" = "needs_human" ] && [ "$tier" = "A" ] && sed_i '1s/^status:.*/status: in_progress/' "$LOCAL"
 set_header available "$avail"
 set_header director "$CLAIM (段階 $tier) $(date '+%Y-%m-%d %H:%M')"
 cp -p "$LOCAL" "$CANON"
 echo "$CLAIM $ROOT $(date +%s)" > "$ACTIVE"
 
 head -n 3 "$LOCAL"
-say "着任しました（$CLAIM）。状態ファイル: .orca/handoff.md"
+say "着任しました（${CLAIM}）。状態ファイル: .orca/handoff.md"

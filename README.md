@@ -23,6 +23,7 @@ Orca をメインの開発環境として運用するための、セットアッ
 ## 環境
 
 - 現在は Windows ローカル（GALLERIA）で運用しています。
+- macOS でも運用できます。スクリプトは OS（macOS / Linux）を判定して、BSD 系と GNU 系で挙動が違う箇所（`stat`、`date`、`sed -i`、`readlink`、`flock`、`sha256sum`）を切り替えます。macOS では `jq` があるとフック設定まで行われます（無い場合は警告を出して飛ばします）。
 - 将来は Oracle Cloud の `instance-orca` へ移行します。運用方法は環境に依存しないため、移行後も手順と方針はそのまま使います。
 
 ## 典型的な使い方

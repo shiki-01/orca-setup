@@ -14,6 +14,19 @@
 # 終了コード: 0 complete / 1 前提エラー / 2 無進捗 / 3 needs_human / 4 反復上限
 set -u
 
+# OS判定（macOSはBSD系コマンド、LinuxはGNU系。挙動が違う箇所だけ切り替える）
+case "$(uname -s)" in Darwin) IS_MAC=1 ;; *) IS_MAC=0 ;; esac
+
+# sedの-iはmacOS（BSD sed）では空の拡張子指定が要る
+sed_i() {
+  if [ "$IS_MAC" -eq 1 ]; then sed -i '' "$@"; else sed -i "$@"; fi
+}
+# sha256sumはmacOSに無いため、shasumで代替する
+sha256() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"
+  else shasum -a 256 "$@"; fi
+}
+
 MEMO="${1:-}"
 MAX_LOOPS="${2:-20}"
 NO_PROGRESS_LIMIT=3
@@ -31,15 +44,16 @@ read_status() { head -n 1 "$MEMO" | sed -n 's/^status:[[:space:]]*//p' | tr -d '
 
 set_status_line() {
   if head -n 1 "$MEMO" | grep -q '^status:'; then
-    sed -i "1s/^status:.*/status: $1/" "$MEMO"
+    sed_i "1s/^status:.*/status: $1/" "$MEMO"
   else
-    sed -i "1i status: $1" "$MEMO"
+    # BSD sedのiコマンドは1行形式を受け付けないため、先頭へ差し込む形で書く
+    { echo "status: $1"; cat "$MEMO"; } > "$MEMO.tmp" && mv "$MEMO.tmp" "$MEMO"
   fi
 }
 
 mark_done() {
   # - [ ] S3: ... → - [x] S3: ...
-  sed -i -E "s/^- \[ \] ($1)([: ])/- [x] \1\2/" "$MEMO"
+  sed_i -E "s/^- \[ \] ($1)([: ])/- [x] \1\2/" "$MEMO"
 }
 
 add_note() {
@@ -56,9 +70,9 @@ add_note() {
 
 progress_fingerprint() {
   if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    { cat "$MEMO"; git status --porcelain; git diff; } | sha256sum | cut -d' ' -f1
+    { cat "$MEMO"; git status --porcelain; git diff; } | sha256 | cut -d' ' -f1
   else
-    sha256sum "$MEMO" | cut -d' ' -f1
+    sha256 "$MEMO" | cut -d' ' -f1
   fi
 }
 
@@ -91,7 +105,9 @@ $(cat "$MEMO")
 
   # 報告行の読み取り。小さいモデルは太字（**）やコード（`）、箇条書きの記号を付けることがあるため取り除く。
   # 「DONE: S1, S2」のように1行に複数並べた形も受け付ける
-  norm="$(sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g; s/[*`]//g; s/^[[:space:]>#-]+//' "$log_tmp")"
+  # BSD sedは\x1bを解釈しないため、ESC文字そのものを埋め込む
+  esc="$(printf '\033')"
+  norm="$(sed -E "s/${esc}\[[0-9;]*[A-Za-z]//g; s/[*\`]//g; s/^[[:space:]>#-]+//" "$log_tmp")"
   rm -f "$log_tmp"
   while read -r step; do
     [ -n "$step" ] && mark_done "$step"

@@ -9,6 +9,8 @@
 #   Claude Code: .cwd / agy: .workspacePaths[0]。取れなければ現在のディレクトリ
 # - .orca/ が無いリポジトリでは何もしない
 # - フックの失敗で CLI の動作を止めないよう、常に "{}" を出力して終了コード 0 で終える
+# OS判定（macOSはBSD系コマンド、LinuxはGNU系。挙動が違う箇所だけ切り替える）
+case "$(uname -s)" in Darwin) IS_MAC=1 ;; *) IS_MAC=0 ;; esac
 EVENT="${1:-stop}"
 input="$(cat 2>/dev/null || true)"
 
@@ -23,7 +25,7 @@ if [ -n "$root" ] && [ -d "$root/.orca" ] && command -v orca-sync >/dev/null 2>&
   stamp="$root/.orca/.hook-sync"
   run=1
   if [ "$EVENT" = "post" ] && [ -f "$stamp" ]; then
-    [ $(( $(date +%s) - $(stat -c %Y "$stamp" 2>/dev/null || echo 0) )) -lt 20 ] && run=0
+    [ $(( $(date +%s) - $(if [ "$IS_MAC" -eq 1 ]; then stat -f %m "$stamp" 2>/dev/null || echo 0; else stat -c %Y "$stamp" 2>/dev/null || echo 0; fi) )) -lt 20 ] && run=0
   fi
   if [ "$run" -eq 1 ]; then
     (cd "$root" && orca-sync --quiet) >/dev/null 2>&1 || true

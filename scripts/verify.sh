@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# セットアップ後の確認（Linux / WSL 共通）
+# セットアップ後の確認（macOS / Linux / WSL 共通）
 # 自動で確認できる項目を表示し、手動確認が必要な項目を案内する。
 set -uo pipefail
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# agy (Antigravity CLI) と Claude Code の導入（Linux / WSL 共通、冪等）
+# agy (Antigravity CLI) と Claude Code の導入（macOS / Linux / WSL 共通、冪等）
 # 既に導入済みの場合はバージョン表示のみ行う。ログインは対話操作が必要なため、このスクリプトでは行わない。
 set -euo pipefail
 

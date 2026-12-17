@@ -20,7 +20,19 @@ set -uo pipefail
 ORDER="${ORCA_PROVIDER_ORDER:-claude agy local}"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/orca"
 EXHAUSTED_FILE="$STATE_DIR/exhausted"
-SCRIPT_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+# OS判定（macOSはBSD系コマンド、LinuxはGNU系。挙動が違う箇所だけ切り替える）
+case "$(uname -s)" in Darwin) IS_MAC=1 ;; *) IS_MAC=0 ;; esac
+# readlink -fはmacOS標準に無いため、シンボリックリンクを手で辿って実体を求める
+resolve_path() {
+  local p="$1" dir
+  while [ -L "$p" ]; do
+    dir="$(cd "$(dirname "$p")" && pwd)"
+    p="$(readlink "$p")"
+    case "$p" in /*) ;; *) p="$dir/$p" ;; esac
+  done
+  echo "$p"
+}
+SCRIPT_DIR="$(cd "$(dirname "$(resolve_path "${BASH_SOURCE[0]}")")" && pwd)"
 
 die() { echo "orca-director: $*" >&2; exit 1; }
 
@@ -31,7 +43,7 @@ to_seconds() {
     *h) echo $(( ${v%h} * 3600 )) ;;
     *d) echo $(( ${v%d} * 86400 )) ;;
     *[0-9]) echo "$v" ;;
-    *) die "期間の形式が不正です: $v（例: 30m / 5h / 7d）" ;;
+    *) die "期間の形式が不正です: ${v}（例: 30m / 5h / 7d）" ;;
   esac
 }
 
@@ -77,7 +89,10 @@ case "${1:-}" in
     [ -n "${2:-}" ] || die "使い方: orca-director exhausted <provider> [期間]"
     secs="$(to_seconds "${3:-5h}")"
     set_exhausted "$2" "$(( $(date +%s) + secs ))"
-    echo "$2 を枠切れとして記録しました（$(date -d "@$(( $(date +%s) + secs ))" '+%m/%d %H:%M' 2>/dev/null) まで）"
+    # date -dはGNU形式。macOSではdate -rにepoch秒を渡す
+    if [ "$IS_MAC" -eq 1 ]; then until_str="$(date -r "$(( $(date +%s) + secs ))" '+%m/%d %H:%M' 2>/dev/null)"
+    else until_str="$(date -d "@$(( $(date +%s) + secs ))" '+%m/%d %H:%M' 2>/dev/null)"; fi
+    echo "$2 を枠切れとして記録しました（${until_str} まで）"
     exit 0 ;;
   restore)
     [ -n "${2:-}" ] || die "使い方: orca-director restore <provider>"
@@ -123,7 +138,7 @@ done
 if [ -f "$LOCK" ] && [ "$FORCE" -ne 1 ]; then
   read -r lock_pid lock_provider lock_host _ < "$LOCK"
   if [ "$lock_host" = "$(uname -n)" ] && kill -0 "$lock_pid" 2>/dev/null; then
-    die "別の指示役が動いています（$lock_provider, pid $lock_pid）。止めてから実行するか --force を付けてください"
+    die "別の指示役が動いています（$lock_provider, pid ${lock_pid}）。止めてから実行するか --force を付けてください"
   fi
 fi
 
@@ -146,7 +161,7 @@ sync_args=(--claim "$PROVIDER")
 if [ -n "$TASK" ]; then
   [ "$PROVIDER" = "local" ] && die "ローカルは計画を作れないため、--task での新規開始はできません（claude か agy で計画を作ってください）"
   sync_args+=(--new)
-  PROMPT="orca 開始: $TASK（着任処理は orca-director が実行済み）"
+  PROMPT="orca 開始: ${TASK}（着任処理は orca-director が実行済み）"
 else
   has_plan || die "状態ファイルに計画がありません。--task \"<依頼>\" を付けて開始してください"
   case "$(status_value)" in

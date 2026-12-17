@@ -75,7 +75,7 @@ if ! ollama create local-9b -f "$MF_DIR/local-9b"; then
   sudo -u ollama ollama create local-9b -f "$tmp_mf"
   rm -f "$tmp_mf"
 fi
-echo "[ollama] local-9b を作成しました（元: $BASE、num_ctx: $CTX）"
+echo "[ollama] local-9b を作成しました（元: ${BASE}、num_ctx: ${CTX}）"
 
 # opencode 側の文脈長も合わせる（ずれると圧縮の判断が狂う）
 OC="$HOME/.config/opencode/opencode.json"

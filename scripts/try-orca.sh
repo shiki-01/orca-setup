@@ -12,7 +12,19 @@
 # 受け入れ条件はすべて test.sh で機械的に判定できる。
 set -euo pipefail
 
-SELF_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+# OS判定（macOSはBSD系コマンド、LinuxはGNU系。挙動が違う箇所だけ切り替える）
+case "$(uname -s)" in Darwin) IS_MAC=1 ;; *) IS_MAC=0 ;; esac
+# readlink -fはmacOS標準に無いため、シンボリックリンクを手で辿って実体を求める
+resolve_path() {
+  local p="$1" dir
+  while [ -L "$p" ]; do
+    dir="$(cd "$(dirname "$p")" && pwd)"
+    p="$(readlink "$p")"
+    case "$p" in /*) ;; *) p="$dir/$p" ;; esac
+  done
+  echo "$p"
+}
+SELF_DIR="$(cd "$(dirname "$(resolve_path "${BASH_SOURCE[0]}")")" && pwd)"
 SETUP_REPO="$(cd "$SELF_DIR/.." && pwd)"
 CONF="${XDG_STATE_HOME:-$HOME/.local/state}/orca/try-orca.dir"
 export PATH="$HOME/.local/bin:$PATH"
@@ -36,7 +48,7 @@ check() {
   local name="$1" expect="$2"; shift 2
   local got
   got="$(bash -c "source lib/$name.sh 2>/dev/null && $name $*" 2>/dev/null || true)"
-  if [ "$got" = "$expect" ]; then echo "PASS $name $*"; else echo "FAIL $name $*（期待: $expect、実際: ${got:-なし}）"; fail=1; fi
+  if [ "$got" = "$expect" ]; then echo "PASS $name $*"; else echo "FAIL $name $*（期待: ${expect}、実際: ${got:-なし}）"; fail=1; fi
 }
 t="${1:-all}"
 case "$t" in all|add) check add 5 2 3; check add 0 -4 4 ;; esac
@@ -44,7 +56,7 @@ case "$t" in all|sub) check sub 7 10 3; check sub -2 1 3 ;; esac
 case "$t" in all|mul) check mul 12 3 4; check mul 0 0 9 ;; esac
 case "$t" in all|readme)
   for f in add sub mul; do
-    if grep -q "$f" README.md 2>/dev/null; then echo "PASS readme $f"; else echo "FAIL readme $f（README.md に記載なし）"; fail=1; fi
+    if grep -q "$f" README.md 2>/dev/null; then echo "PASS readme $f"; else echo "FAIL readme ${f}（README.md に記載なし）"; fail=1; fi
   done ;;
 esac
 exit "$fail"
@@ -148,8 +160,11 @@ cmd_check() {
   git worktree list --porcelain | sed -n 's/^worktree //p' | while IFS= read -r wt; do
     local hf="$wt/.orca/handoff.md" line="状態ファイルなし"
     if [ -f "$hf" ]; then
-      line="$(head -n 1 "$hf")、完了 $(grep -c '^- \[x\]' "$hf" || true)/4、更新 $(date -r "$hf" '+%H:%M:%S')"
-      cmp -s "$hf" "$common/orca/handoff.md" && line="$line（正本と同一）" || line="$line（正本と差分あり）"
+      # date -r <file>はGNU形式。macOSではstatの時刻表示を使う
+      if [ "$IS_MAC" -eq 1 ]; then hf_time="$(stat -f %Sm -t %H:%M:%S "$hf")"
+      else hf_time="$(date -r "$hf" '+%H:%M:%S')"; fi
+      line="$(head -n 1 "$hf")、完了 $(grep -c '^- \[x\]' "$hf" || true)/4、更新 ${hf_time}"
+      cmp -s "$hf" "$common/orca/handoff.md" && line="${line}（正本と同一）" || line="${line}（正本と差分あり）"
     fi
     echo "  $wt"
     echo "    $line"
@@ -167,7 +182,7 @@ cmd_reset() {
   fi
   case "$dir" in
     "$HOME"/*) rm -rf "$dir" ;;
-    *) die "ホームディレクトリ外（$dir）は削除しません。手動で削除してください" ;;
+    *) die "ホームディレクトリ外（${dir}）は削除しません。手動で削除してください" ;;
   esac
   echo "[try-orca] 削除しました: $dir"
   cmd_init "$dir"

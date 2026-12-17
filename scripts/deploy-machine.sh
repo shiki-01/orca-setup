@@ -72,9 +72,16 @@ deploy_policy() {
 }
 
 # 並列の worktree 作成から同時に呼ばれても壊れないよう、配置全体を排他にする
+# flockはmacOS標準に無いため、無い環境ではmkdirによるロックで代替する
 mkdir -p "$STATE_DIR"
-exec 9>"$STATE_DIR/deploy.lock"
-flock 9
+if command -v flock >/dev/null 2>&1; then
+  exec 9>"$STATE_DIR/deploy.lock"
+  flock 9
+else
+  LOCK_DIR="$STATE_DIR/deploy.lock.d"
+  while ! mkdir "$LOCK_DIR" 2>/dev/null; do sleep 1; done
+  trap 'rm -rf "$WORK" "$LOCK_DIR"' EXIT
+fi
 
 # 0. CLI の導入（無いものだけ。ログインは対話操作のため手動。ORCA_NO_INSTALL=1 で省略）
 if [ -z "${ORCA_NO_INSTALL:-}" ]; then
